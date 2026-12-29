@@ -28,11 +28,11 @@ const until = async (p, what) => { for (let i = 0; i < 200; i++) { if (await p.e
     assert.ok(await p.evaluate("current.innerText.includes('New York time')")); await p.click(".zone button"); assert.equal(await p.evaluate("sent.at(-1).cmd"), "clock"); await p.evaluate("go(2, true)");
     await p.click("#hide"); assert.ok(await p.evaluate("state.hide")); await p.click("#hide");
     await p.click("#share"); await p.waitForTimeout(500); await p.screenshot({ path: out + "/share.png" });
-    await p.click("#withNames"); await p.keyboard.press("ArrowRight"); assert.equal(await p.evaluate("at"), 2, "keys leave the story alone while sharing");
-    await p.click("[data-link=copy]"); const m = await p.evaluate("sent.at(-1)"); assert.equal(m.cmd, "link"); assert.ok(m.url.startsWith("https://messages.simonilincev.com/s#"));
+    await p.keyboard.press("ArrowRight"); assert.equal(await p.evaluate("at"), 2, "keys leave the story alone while sharing");
+    await p.click("[data-link=copy]"); await until(p, "sent.at(-1).cmd === 'link'"); const m = await p.evaluate("sent.at(-1)"); assert.equal(m.cmd, "link"); assert.ok(m.url.startsWith("https://messages.simonilincev.com/s#"));
     assert.ok(await p.evaluate(u => { const d = unpackStory(u.split("#")[1]); return d.named && d.sent === DEMO.sent; }, m.url), "the link opens again");
     await p.keyboard.press("Escape"); assert.ok(await p.evaluate("document.querySelector('#sheet').hidden"));
-    await p.click("#share"); assert.ok(!(await p.evaluate("document.querySelector('#withNames').checked")), "names are off again every time"); await p.click("[data-pic=share]"); await until(p, "sent.at(-1).cmd === 'shoot'"); await p.evaluate("app.shot()");
+    await p.click("#hide"); await p.click("#share"); await p.click("[data-link=copy]"); await until(p, `sent.at(-1).url !== ${JSON.stringify(m.url)}`); assert.ok(await p.evaluate("!unpackStory(sent.at(-1).url.split('#')[1]).named"), "hidden friends stay out of the link"); await p.click("[data-pic=share]"); await until(p, "sent.at(-1).cmd === 'shoot'"); await p.evaluate("app.shot()");
   };
   const screens = ["locked", "move", "loading", "empty", "error"].map(async s => { const p = await open("?screen=" + s); await p.waitForTimeout(2600); await p.screenshot({ path: `${out}/screen-${s}.png` }); });
   await Promise.all([story(), inApp(), ...screens]);

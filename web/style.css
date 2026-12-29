@@ -98,16 +98,13 @@ a.choice { background: var(--grey); color: var(--ink); text-decoration: none; }
 
 /* Share panel */
 #sheet { position: fixed; inset: 0; z-index: 60; background: #0c0d1299; display: grid; place-items: center; padding: 20px; }
-#sheet[hidden], #sheet label[hidden] { display: none; }
+#sheet[hidden] { display: none; }
 #sheet > div { width: min(580px, 100%); background: #fff; color: var(--ink); border-radius: 40px; padding: 34px 36px; animation: sheet .4s var(--pop); }
 @keyframes sheet { from { opacity: 0; transform: scale(.8); } }
 #sheet h2 { font: 400 34px/1.1 var(--fat); margin-bottom: 14px; }
 #sheet .row + h2 { margin-top: 34px; }
-#sheet p { font-size: 17px; line-height: 1.42; margin-bottom: 12px; text-wrap: pretty; }
+#sheet p { font-size: 17px; line-height: 1.42; margin-bottom: 20px; text-wrap: pretty; }
 #sheet .row { display: flex; gap: 8px; }
-#sheet label { display: flex; gap: 11px; align-items: center; font-size: 18px; font-weight: 700; padding: 6px 0; }
-#sheet label + .row { margin-top: 18px; }
-#sheet input { width: 21px; height: 21px; accent-color: var(--blue); }
 
 .blink { animation: blink 4.6s infinite; transform-origin: 50% 47%; transform-box: view-box; }
 @keyframes blink { 0%, 95%, 100% { transform: none; } 97.5% { transform: scaleY(.08); } }

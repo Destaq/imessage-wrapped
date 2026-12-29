@@ -3,7 +3,7 @@
 Usage: python3 make_fixture.py OUT_DIR
 Writes chat.db, AddressBook/AddressBook-v22.abcddb and truth.json (an independent count to check against).
 """
-import json, os, random, sqlite3, struct, sys, uuid
+import json, os, random, sqlite3, struct, sys, uuid, zlib
 from datetime import datetime, timedelta
 
 out = sys.argv[1]
@@ -120,8 +120,22 @@ def tap(c, when, target, me, h, kind=None, emoji=None, removed=False, part="p:0/
         T["tapsRemoved"] += 1
     else: T["given" if me else "got"] += 1
 
+def portrait(i):
+    """A drawn head and shoulders, as a PNG."""
+    n, rows = 160, b""
+    skin, hair, shirt, wall = [((k * 67 + i * 41) % 90 + a, (k * 31 + i * 59) % 90 + b, (k * 83 + i * 23) % 90 + c) for k, (a, b, c) in enumerate([(160, 120, 90), (20, 20, 20), (60, 90, 120), (150, 160, 150)])]
+    for y in range(n):
+        rows += b"\0"
+        for x in range(n):
+            u, v = (x - 80) / 80, (y - 80) / 80
+            eye = min((abs(u) - .14) ** 2 + (v + .08) ** 2, 1) < .002
+            c = (20, 20, 30) if eye else skin if u * u / .11 + (v + .02) ** 2 / .17 < 1 else hair if u * u / .17 + (v + .16) ** 2 / .2 < 1 else shirt if u * u / .6 + (v - 1) ** 2 / .3 < 1 else tuple(int(k * (1 - .25 * v)) for k in wall)
+            rows += bytes(min(255, max(0, k)) for k in c)
+    chunk = lambda t, d: struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d))
+    return b"\1\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", n, n, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b"")
+
 for fi, (first, last, hs, weight, shape, myPace, theirPace, istart, tone) in enumerate(FRIENDS):
-    contact(first, last, hs)
+    contact(first, last, hs, photo=portrait(fi) if fi != 2 else None)   # one friend has no photo
     hid = [handle(h) for h in hs]
     cs = [chat(h, 45, [i]) for h, i in zip(hs, hid)]
     who = f"{first} {last}".strip()

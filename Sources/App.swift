@@ -21,6 +21,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WebFrameLoadDelegate, 
     private var settings: SettingsWindow?
     private var cache: [Int: String] = [:]
     private var waiting: Timer?
+    private var card: DragCard?      // up while System Settings is open
     private var problems: [String] = []
     private let work = DispatchQueue(label: "reading", qos: .userInitiated)
     private let selfTest = option("--selftest")      // renders every slide to files, never visibly
@@ -73,6 +74,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WebFrameLoadDelegate, 
             NSApp.activate(ignoringOtherApps: true)
         } else { window.orderFrontRegardless() }
         window.makeFirstResponder(web)
+        NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: .main) { [weak self] _ in self?.card?.close() }
         let folder = Bundle.main.resourceURL!.appendingPathComponent("web")
         web.mainFrame.load(URLRequest(url: folder.appendingPathComponent("index.html")))
     }
@@ -103,7 +105,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WebFrameLoadDelegate, 
         case "demo": demo()
         case "settings":
             NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_AllFiles")!)
-        case "reveal": NSWorkspace.shared.activateFileViewerSelecting([Bundle.main.bundleURL])
+            card = card ?? DragCard()
+            card?.show(on: window.screen)
         case "clock": openSettings()
         case "shoot": shoot(m)
         case "link": link(m)
@@ -132,6 +135,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WebFrameLoadDelegate, 
 
     private func load() {
         waiting?.invalidate(); waiting = nil
+        card?.close(); card = nil
         switch access() {
         case .missing: show("empty")
         case .denied:
@@ -194,6 +198,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WebFrameLoadDelegate, 
 
     private func demo() {
         waiting?.invalidate(); waiting = nil
+        card?.close(); card = nil
         guard let url = Bundle.main.url(forResource: "demo", withExtension: "js", subdirectory: "web"),
               let text = try? String(contentsOf: url, encoding: .utf8), let a = text.range(of: "window.DEMO = ")?.upperBound,
               let b = text.lastIndex(of: ";") else { return }

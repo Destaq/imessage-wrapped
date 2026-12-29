@@ -9,30 +9,34 @@ const CASES = {
   huge: d => { d.sent = 912345; d.received = 1204567; d.previous = 900000; d.sentWords = 7234567; d.busiest.index = 3; d.busiest.n = 20412; d.iStart = 9; d.theyStart = 91; d.quiet = { days: 9, from: "January 9", to: "January 17" }; d.hours = d.hours.map((_, i) => i === 4 ? 9000 : i); },
   lopsided: d => { d.top = d.top.slice(0, 3); d.top[1].total = 40; d.top[2].total = 9; d.sent = 400; d.received = 90000; delete d.tap.hit; delete d.tap.fan; d.busiest.index = 363 - 1; d.groups = d.groups.slice(0, 1); d.groups[0].members = d.groups[0].members.slice(0, 1); },
   hidden: () => 0,
+  shared: () => 0, "shared-named": () => 0,
 };
 for (const t of ["owl", "lark", "novelist", "rapid", "hype", "ringleader", "poet", "icebreaker", "loyalist", "sprinter", "ghost"]) CASES["type-" + t] = (d, name) => { d.traits = [{ id: name.slice(5), score: 2 }, { id: "poet", score: 1 }, { id: "ghost", score: 1 }]; };
 (async () => {
   const b = await webkit.launch({ headless: true, executablePath: process.env.WEBKIT || undefined });
-  const jobs = Object.keys(CASES).flatMap(c => (c.startsWith("type-") ? [[1280, 800]] : [[1280, 800], [860, 540], [1728, 1050]]).map(s => [c, s])); let bad = 0, seen = 0;
+  const jobs = Object.keys(CASES).flatMap(c => (/^(type|shared)/.test(c) ? [[1280, 800]] : [[1280, 800], [860, 540], [1728, 1050]]).map(s => [c, s])); let bad = 0, seen = 0;
   await Promise.all([...Array(5)].map(async () => {
     for (let job; (job = jobs.shift());) {
       const [name, [w, h]] = job, p = await b.newPage({ viewport: { width: w, height: h }, reducedMotion: "reduce" });
       const say = m => { bad++; console.log(`FAIL ${name} ${w}x${h}: ${m}`); };
       p.on("pageerror", e => say(e.message)); p.on("console", m => m.type() === "error" && say(m.text()));
       await p.goto(url); await p.waitForFunction("deck.length");
-      const n = await p.evaluate(([src, hide, name]) => { const d = structuredClone(window.DEMO); eval("(" + src + ")")(d, name); state.hide = hide; app.play(d, [2026, 2025]); return deck.length; }, [CASES[name].toString(), name === "hidden", name]);
+      const n = await p.evaluate(async ([src, hide, name]) => { const d = structuredClone(window.DEMO); if (name === "shared-named") { const c = document.createElement("canvas"); c.width = 90; c.height = 120; c.getContext("2d").fillRect(20, 20, 40, 60); for (const p of Object.values(d.people)) p.photo = c.toDataURL(); } eval("(" + src + ")")(d, name); state.hide = hide; if (name.startsWith("shared")) { const all = name === "shared-named"; state.shared = true; const story = unpackStory(packStory(d, { names: all, words: all, photos: all ? await linkPhotos(d) : undefined })); state.hide = !story.named; app.play(story, [2026]); } else app.play(d, [2026, 2025]); return deck.length; }, [CASES[name].toString(), name === "hidden", name]);
       for (let i = 0; i < n; i++) {
         if (name.startsWith("type-") && i !== n - 2) continue;
         await p.evaluate(i => go(i, true), i); await p.waitForTimeout(120); seen++;
         const found = await p.evaluate(hidden => {
           const s = current.querySelector(".stage"), id = current.dataset.id, r = [], t = s.innerText + [...s.querySelectorAll("[data-tip]")].map(x => x.dataset.tip).join(" ");
           for (const w of ["NaN", "undefined", "null", "Infinity"]) if (t.includes(w)) r.push(`${id} shows "${w}"`);
+          if (current.dataset.id === "five" && !state.hide && state.shared && s.querySelectorAll(".face img").length !== 5) r.push("photos are missing");
           if (/NaN|undefined/.test(s.innerHTML)) r.push(`${id} has a broken attribute`);
           if (hidden) for (const p of Object.values(DEMO.people)) if (p.first.length > 3 && t.includes(p.first)) r.push(`${id} leaks a hidden name`);
           const k = window.__scale, W = document.createTreeWalker(s, NodeFilter.SHOW_TEXT);
           for (let n; (n = W.nextNode());) { if (!n.textContent.trim() || n.parentElement.closest("style")) continue; const g = document.createRange(); g.selectNodeContents(n); const q = g.getBoundingClientRect(), clip = n.parentElement.closest("[style*='overflow:hidden']"); if (!clip && q.width && (q.left < -2 || q.right > innerWidth + 2 || q.top < -2 || q.bottom > innerHeight + 2)) r.push(`${id} text off screen: ${n.textContent.trim().slice(0, 30)}`); }
           return r;
         }, name === "hidden");
+        // A story opened from a link speaks as its sender. On "facts" the reader asks and the sender answers.
+        if (name.startsWith("shared")) found.push(...await p.evaluate(() => { const s = current.querySelector(".stage").cloneNode(true); s.querySelectorAll(".noshot").forEach(x => x.remove()); return current.dataset.id === "facts" ? [] : (s.textContent.match(/.{0,25}\b(you|your|yours|you're)\b.{0,25}/gi) || []).map(t => `${current.dataset.id} talks to the reader: ${t}`); }));
         found.forEach(say);
         if (out && w === 1280) await p.screenshot({ path: `${out}/${name}-${await p.evaluate("current.dataset.id")}.png` });
       }

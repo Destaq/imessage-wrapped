@@ -105,9 +105,9 @@ const SCREENS: Record<string, (more?: string) => void> = {
     bubble("them", "i can't read your texts yet", "b", "--i:1"),
     bubble("them", "your Mac wants you to say it's OK", "b", "--i:4"),
     `<div class="b" style="--i:7;transform-origin:0 100%;font:600 23px/1.5 var(--round);background:var(--grey);border-radius:36px;padding:24px 34px;max-width:820px">
-      1. Click <b>Open the list</b>, then <b>Show app in Finder</b>.<br>2. Drag iMessage Wrapped from the Finder window onto the list.<br>3. Turn its switch on. If your Mac asks, choose Quit &amp; Reopen.
+      1. Click <b>Open the list</b>.<br>2. Drag the icon that pops up onto that list.<br>3. Make sure its switch is on. If your Mac asks, choose Quit &amp; Reopen.
       <div style="margin-top:8px;font-size:19px;opacity:.7">macOS blocks this app from the internet, and it can only read, never change anything.</div></div>`,
-    `<div class="b" style="--i:10;align-self:flex-end;display:flex;gap:12px;transform-origin:100% 100%"><button type="button" class="choice" data-cmd="demo">Try it with made-up texts</button><button type="button" class="choice" data-cmd="reveal">Show app in Finder</button><button type="button" class="choice dark" data-cmd="settings">Open the list</button></div>`])),
+    `<div class="b" style="--i:10;align-self:flex-end;display:flex;gap:12px;transform-origin:100% 100%"><button type="button" class="choice" data-cmd="demo">Try it with made-up texts</button><button type="button" class="choice dark" data-cmd="settings">Open the list</button></div>`])),
   empty: () => say(thread([bubble("them", "there are no texts on this Mac", "b", "--i:1"), bubble("them", "turn on Messages in iCloud, let it sync, then come back", "b", "--i:4"),
     `<button type="button" class="choice b" style="--i:7;align-self:flex-end" data-cmd="demo">Try it with made-up texts</button>`])),
   move: () => say(thread([bubble("them", "one thing first", "b", "--i:1"), bubble("them", "drag me into your Applications folder, then open me from there", "b", "--i:4"),
@@ -127,7 +127,7 @@ addEventListener("pointermove", e => {
 });
 document.addEventListener("click", e => {
   const hit = under(e);
-  if (hit.closest("a, #sheet label")) return;
+  if (hit.closest("a")) return;
   if (hit.id === "sheet") return closeShare();
   const b = hit.closest("button");
   if (!b && hit.closest("#sheet")) return;
@@ -160,19 +160,20 @@ addEventListener("keydown", e => {
 });
 function hideNames() {
   state.hide = !state.hide;
-  const h = $("#hide"); if (h) { h.setAttribute("aria-pressed", String(state.hide)); h.textContent = state.hide ? "Show names" : "Hide names"; }
+  const h = $("#hide"); if (h) { h.setAttribute("aria-pressed", String(state.hide)); h.textContent = state.hide ? "Show names and photos" : "Hide names and photos"; }
   redraw();
 }
 /* ---------- Sharing ---------- */
 function openShare() {
   if (at < 0) return;
-  $<HTMLInputElement>("#withNames").checked = $<HTMLInputElement>("#withWords").checked = false;
-  $("#withWords").parentElement!.hidden = signature(state.data).length < 3;
+  const photos = Object.values(state.data.people).some(p => p.photo);
+  $("#seen").textContent = state.hide ? "Anyone with the link can watch it. Names and photos are hidden, and your messages aren't in it."
+    : `Anyone with the link can watch it. Your friends' first names${photos ? " and photos" : ""} are in it, your messages aren't.`;
   $("#sheet").hidden = false;
 }
 function closeShare() { $("#sheet").hidden = true; }
-function sendLink(b: HTMLElement, how: string) {
-  const url = storyLink({ names: $<HTMLInputElement>("#withNames").checked, words: $<HTMLInputElement>("#withWords").checked });
+async function sendLink(b: HTMLElement, how: string) {
+  const url = await storyLink();
   if (native) tell("link", { how, url }); else navigator.clipboard?.writeText(url).catch(() => {});
   if (how === "copy") { b.textContent = "Copied"; setTimeout(() => b.textContent = "Copy link", 1600); }
 }

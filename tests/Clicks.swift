@@ -30,6 +30,12 @@ enum Clicks {
         func then(_ f: @escaping () -> Void) { steps.append(f) }
         func next() { if steps.isEmpty { print(bad == 0 ? "clicks ok" : "\(bad) clicks failed"); exit(bad == 0 ? 0 : 1) }; let f = steps.removeFirst(); f(); DispatchQueue.main.asyncAfter(deadline: .now() + 1.6, execute: next) }
 
+        then {
+            let card = DragCard(), icon = card.contentView?.subviews.first as? DraggableIcon, view = card.contentView!
+            let carried = (icon?.item().item as? NSURL) as URL?
+            check("The card's icon carries the app", carried == Bundle.main.bundleURL, carried?.lastPathComponent ?? "nothing")
+            if let r = view.bitmapImageRepForCachingDisplay(in: view.bounds) { view.cacheDisplay(in: view.bounds, to: r); try? r.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: option("--selftest")!).appendingPathComponent("card.png")) }
+        }
         then { _ = js("go(deck.findIndex(s => s.id === 'dial'), true)") }
         then { press("#save") }
         then {
@@ -45,6 +51,8 @@ enum Clicks {
         }
         then { press("#share"); press("[data-link=copy]") }
         then { check("Copy link copies a story link", copied.hasPrefix("https://messages.simonilincev.com/s#"), "\(copied.count) characters") }
+        then { hours = copied; press("[data-close]"); press("#hide"); press("#share"); check("The box says names are hidden", js("document.querySelector('#seen').textContent").contains("photos are hidden")); press("[data-link=copy]") }
+        then { check("Hidden names and photos stay out of the link", copied.count < 1700 && hours.count > copied.count + 2000, "\(copied.count) characters, \(hours.count) with friends"); press("[data-close]"); press("#hide"); press("#share"); press("[data-link=copy]") }
         then { press("[data-link=share]") }
         then { let u = shared.last as? URL; check("Send link hands over the same link", u?.absoluteString == copied); check("macOS offers places to send it", !seen(u).isEmpty, seen(u)); press("[data-close]") }
         then { press(".zone button") }
@@ -55,7 +63,7 @@ enum Clicks {
             pick?.selectItem(withTitle: "Honolulu"); pick?.sendAction(pick?.action, to: pick?.target)
             hours = before
         }
-        then {}; then {}
+        for _ in 0..<5 { then {} }   // reading a year again takes a moment on a busy Mac
         then {
             check("picking a city redoes the story", js("state.city") == "Honolulu" && js("state.data.hours") != hours, js("state.city")); Clock.chosen = nil
         }

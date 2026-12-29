@@ -13,7 +13,7 @@
 <header id="chrome" hidden>
   <nav id="progress" aria-label="Slides"></nav>
   <div id="tools">
-    <button id="hide" type="button" aria-pressed="false">Hide names</button>
+    <button id="hide" type="button" aria-pressed="false">Hide names and photos</button>
     <button id="save" type="button">Save image</button>
     <button id="share" type="button">Share</button>
   </div>
@@ -26,14 +26,13 @@
     <h2>Share this slide</h2>
     <div class="row"><button type="button" class="choice" data-pic="share">Share picture</button><button type="button" class="choice" data-pic="save">Save picture</button></div>
     <h2>Share your whole story</h2>
-    <p>Anyone with the link can watch it. No messages or photos.</p>
-    <label><input type="checkbox" id="withNames"> Include friends' first names</label>
-    <label><input type="checkbox" id="withWords"> Include my signature words</label>
+    <p id="seen"></p>
     <div class="row"><button type="button" class="choice blue" data-link="copy">Copy link</button><button type="button" class="choice" data-link="share">Send link</button><button type="button" class="choice" data-close style="margin-left:auto">Close</button></div>
   </div>
 </div>
 <script src="kit.js"></script>
 <script src="slides.js"></script>
+<script src="photos.js"></script>
 <script src="link.js"></script>
 <script src="app.js"></script>
 </body>
