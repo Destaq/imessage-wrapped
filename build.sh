@@ -6,7 +6,7 @@ cd "$(dirname "$0")"
 APP="iMessage Wrapped.app"
 BUNDLE=com.simonilincev.imessage-wrapped
 TEST=""; [ "${1:-}" = "--test" ] && { TEST=$(cd "$2" && pwd -P); APP="Test.noindex.app"; BUNDLE+=.test; }
-OUT=build.noindex            # .noindex keeps half-built copies out of Spotlight
+OUT=build.noindex/$$         # .noindex keeps half-built copies out of Spotlight
 rm -rf "$OUT"; mkdir -p "$OUT/$APP/Contents/MacOS" "$OUT/$APP/Contents/Resources"
 pids=()
 for arch in arm64 x86_64; do

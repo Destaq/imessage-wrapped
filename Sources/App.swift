@@ -265,6 +265,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WebFrameLoadDelegate, 
 
     // MARK: Menu
 
+    @objc private func about() {
+        let center = NSMutableParagraphStyle(); center.alignment = .center
+        let plain: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 12), .foregroundColor: NSColor.labelColor, .paragraphStyle: center]
+        let words = NSMutableAttributedString(string: "Made with ❤️ in Prague by ", attributes: plain)
+        words.append(NSAttributedString(string: "Simon Ilincev", attributes: plain.merging([.link: URL(string: "https://simonilincev.com")!]) { $1 }))
+        NSApp.orderFrontStandardAboutPanel(options: [.credits: words])
+    }
+
     private func menu() -> NSMenu {
         let bar = NSMenu()
         func add(_ title: String, _ items: [NSMenuItem]) {
@@ -273,7 +281,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WebFrameLoadDelegate, 
         }
         let name = "iMessage Wrapped"
         add(name, [
-            NSMenuItem(title: "About \(name)", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: ""), .separator(),
+            NSMenuItem(title: "About \(name)", action: #selector(about), keyEquivalent: ""), .separator(),
             NSMenuItem(title: "Hide \(name)", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h"),
             NSMenuItem(title: "Quit \(name)", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")])
         let full = NSMenuItem(title: "Enter Full Screen", action: #selector(NSWindow.toggleFullScreen(_:)), keyEquivalent: "f")

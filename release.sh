@@ -11,7 +11,7 @@ xcrun notarytool submit "$OUT/app.zip" --keychain-profile "$PROFILE" --wait
 xcrun stapler staple "$APP"
 
 # dmg/DS_Store holds the window size, icon positions and background, and finds the volume by its name.
-mv "$APP" "$OUT/image/"; ln -s /Applications "$OUT/image/Applications"
+ditto "$APP" "$OUT/image/$APP"; ln -s /Applications "$OUT/image/Applications"
 cp dmg/background.tiff "$OUT/image/.background.tiff"; cp dmg/DS_Store "$OUT/image/.DS_Store"
 hdiutil create -quiet -volname "iMessage Wrapped" -srcfolder "$OUT/image" -fs HFS+ -format UDZO "$DMG"
 codesign --force --timestamp --sign "$ID" "$DMG"
