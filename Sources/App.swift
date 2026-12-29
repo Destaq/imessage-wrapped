@@ -17,6 +17,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WebFrameLoadDelegate, 
     private var web: WebView!
     private var library: Library?
     private var years: [Int] = []
+    private var year: Int?           // the one on screen
+    private var settings: SettingsWindow?
     private var cache: [Int: String] = [:]
     private var waiting: Timer?
     private var problems: [String] = []
@@ -102,6 +104,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WebFrameLoadDelegate, 
         case "settings":
             NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_AllFiles")!)
         case "reveal": NSWorkspace.shared.activateFileViewerSelecting([Bundle.main.bundleURL])
+        case "clock": openSettings()
         case "shoot": shoot(m)
         case "link": link(m)
         case "apps": NSWorkspace.shared.open(URL(fileURLWithPath: "/Applications"))
@@ -153,7 +156,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WebFrameLoadDelegate, 
                         // In January, last year is the one worth wrapping.
                         let now = Calendar.current.dateComponents([.year, .month], from: Date())
                         if y == now.year, now.month == 1, self.years.count > 1 { y = self.years[1] }
-                        self.play(y)
+                        self.play(self.year.flatMap { self.years.contains($0) ? $0 : nil } ?? y)
                     }
                 } catch {
                     DispatchQueue.main.async { self.problems.append("read: \(error)"); self.show("error", "\(error)") }
@@ -164,6 +167,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WebFrameLoadDelegate, 
 
     private func play(_ year: Int) {
         guard let library else { return }
+        self.year = year
         if let json = cache[year] { return start(json) }
         work.async {
             let t0 = Date()
@@ -179,7 +183,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WebFrameLoadDelegate, 
         }
     }
     private func start(_ json: String) {
-        call("app.play", json, years)
+        call("app.play", json, years, Clock.city(Clock.zone.identifier))
         if let selfTest { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.capture(URL(fileURLWithPath: selfTest)) } }
     }
 
@@ -265,6 +269,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WebFrameLoadDelegate, 
 
     // MARK: Menu
 
+    @objc private func openSettings() {
+        if settings == nil {
+            settings = SettingsWindow { [weak self] in
+                guard let self, self.library != nil else { return }
+                self.show("loading"); self.load()
+            }
+        }
+        settings?.makeKeyAndOrderFront(nil)
+    }
+
     @objc private func about() {
         let center = NSMutableParagraphStyle(); center.alignment = .center
         let plain: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 12), .foregroundColor: NSColor.labelColor, .paragraphStyle: center]
@@ -282,6 +296,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WebFrameLoadDelegate, 
         let name = "iMessage Wrapped"
         add(name, [
             NSMenuItem(title: "About \(name)", action: #selector(about), keyEquivalent: ""), .separator(),
+            NSMenuItem(title: "Settings…", action: #selector(openSettings), keyEquivalent: ","), .separator(),
             NSMenuItem(title: "Hide \(name)", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h"),
             NSMenuItem(title: "Quit \(name)", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")])
         let full = NSMenuItem(title: "Enter Full Screen", action: #selector(NSWindow.toggleFullScreen(_:)), keyEquivalent: "f")

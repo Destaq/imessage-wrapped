@@ -80,8 +80,8 @@ function redraw() {
 }
 
 document.fonts.load("20px Bagel", "aš");
-function play(data, years) {
-  state.data = data; if (years) state.years = years;
+function play(data, years, city) {
+  state.data = data; state.city = city; if (years) state.years = years;
   state.order = new Map();
   const seen = id => { const k = String(id); if (!state.order.has(k)) state.order.set(k, state.order.size); };
   data.top.forEach(t => seen(t.id)); data.groups.forEach(g => g.members.forEach(m => seen(m.id))); Object.keys(data.people).forEach(seen);
@@ -185,7 +185,7 @@ async function shoot(how) {
 addEventListener("error", e => { if (e.target.tagName === "IMG") e.target.remove(); else if (e.message) tell("oops", { where: deck[at]?.id || "start", what: `${e.message} (${(e.filename || "").split("/").pop()}:${e.lineno})` }); }, true);
 addEventListener("unhandledrejection", e => { const r = e.reason; tell("oops", { where: deck[at]?.id || "start", what: `${r?.message || r}` }); setTimeout(() => { throw r; }); });
 window.app = {
-  play: (json, years) => play(typeof json === "string" ? JSON.parse(json) : json, years),
+  play: (json, years, city) => play(typeof json === "string" ? JSON.parse(json) : json, years, city),
   show: (name, more) => SCREENS[name](more),
   shot: () => document.body.classList.remove("shooting"),
 };

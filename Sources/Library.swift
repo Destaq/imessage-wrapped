@@ -319,7 +319,7 @@ final class Library {
 struct LocalClock {
     private var bucket = -1
     private var offset = 0
-    private let zone = TimeZone.current
+    private let zone = Clock.zone
 
     mutating func read(_ t: Double) -> (day: Int, hour: Int, year: Int) {
         let quarter = Int(t) / 900

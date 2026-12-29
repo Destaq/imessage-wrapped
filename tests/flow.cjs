@@ -24,7 +24,8 @@ const until = async (p, what) => { for (let i = 0; i < 200; i++) { if (await p.e
   // The same page as the app sees it, with a stand-in for the app's side of the conversation.
   const inApp = async () => {
     const p = await open("", true), sent = () => p.evaluate("sent.map(m => m.cmd).join()"), settle = () => until(p, "!busy");
-    assert.equal(await sent(), "ready"); await p.addScriptTag({ url: "demo.js" }); await p.evaluate("app.play(JSON.stringify(DEMO), [2026, 2025])"); await p.evaluate("go(2, true)");
+    assert.equal(await sent(), "ready"); await p.addScriptTag({ url: "demo.js" }); await p.evaluate("app.play(JSON.stringify(DEMO), [2026, 2025], 'New York')"); await p.evaluate("go(deck.findIndex(s => s.id === 'dial'), true)"); await p.waitForTimeout(1900); await p.screenshot({ path: out + "/zone.png" });
+    assert.ok(await p.evaluate("current.innerText.includes('New York time')")); await p.click(".zone button"); assert.equal(await p.evaluate("sent.at(-1).cmd"), "clock"); await p.evaluate("go(2, true)");
     await p.click("#hide"); assert.ok(await p.evaluate("state.hide")); await p.click("#hide");
     await p.click("#share"); await p.waitForTimeout(500); await p.screenshot({ path: out + "/share.png" });
     await p.click("#withNames"); await p.keyboard.press("ArrowRight"); assert.equal(await p.evaluate("at"), 2, "keys leave the story alone while sharing");

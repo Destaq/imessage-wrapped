@@ -54,6 +54,7 @@ The app appears next to the script. Move it to Applications before you open it, 
 - Someone's number and email count as one person.
 - Short codes, businesses and strangers you never answered are left out, and turn up as "robots".
 - Texting first means after eight quiet hours.
+- Hours and days follow your Mac's clock. If you texted from somewhere else, pick that time zone in Settings (⌘,).
 - Your texting type is the habit furthest from a typical texter's. What's typical is my estimate, in [`Stats.swift`](Sources/Stats.swift).
 - Only texts on your Mac count. If a year looks thin, turn on Messages in iCloud and let it catch up.
 
@@ -63,7 +64,7 @@ The app appears next to the script. Move it to Applications before you open it, 
 | --- | --- |
 | `Sources/DB.swift`, `Contacts.swift`, `Library.swift` | Read the databases, including text stored only in `attributedBody` |
 | `Sources/Stats.swift` | Works out everything shown, as one JSON object per year |
-| `Sources/App.swift` | The window, the permission, saving and sharing |
+| `Sources/App.swift`, `Settings.swift` | The window, the permission, saving, sharing and the time zone |
 | `web/` | The slides, and the story links in `link.js`. Open `web/index.html` in a browser to see them |
 | `site/` | The website |
 | `tests/` | Invented messages, and the checks that run on them |

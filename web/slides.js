@@ -144,7 +144,8 @@ slide({
       ${petals}
       ${lab.map(([, t, x, y]) => `<text x="${cx + x}" y="${cy - y + 5}" text-anchor="middle" font-size="16" fill="#aab3dd">${t}</text>`).join("")}
       <g transform="translate(${cx} ${cy + 4})"><path d="M-6-22A24 24 0 1 0 22 6 19 19 0 0 1-6-22Z" fill="#ffe9a3"/></g>
-    </svg>`;
+    </svg>
+    ${state.city ? `<div class="abs r zone noshot" style="left:80px;bottom:36px;--i:8">${esc(state.city)} time · <button type="button" data-cmd="clock">Change</button></div>` : ""}`;
   },
   start(el, d) {
     const c = $("canvas", el), W = innerWidth, H = innerHeight, x = canvas2d(c, W, H), R = rng(d.night + 7);
