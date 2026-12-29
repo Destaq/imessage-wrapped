@@ -6,6 +6,8 @@ FX=$(cd "$(mktemp -d)" && pwd -P); trap 'rm -rf "$FX"' EXIT
 python3 tests/make_fixture.py "$FX" > /dev/null && ./build.sh --test "$FX" 2> "$FX/build.log" || { cat "$FX/build.log"; exit 1; }
 app() { "Test.noindex.app/Contents/MacOS/iMessage Wrapped" --db "$FX/chat.db" --contacts "$FX/AddressBook" --name Simon "$@"; }
 app --json 2026 > "$FX/stats.json" && python3 tests/check.py "$FX/stats.json" "$FX/truth.json" || exit 1
+for z in Asia/Tokyo Pacific/Honolulu; do app --json 2026 -timeZone $z > "$FX/${z#*/}.json" & done; wait
+python3 tests/zones.py "$FX/Tokyo.json" "$FX/Honolulu.json" || exit 1
 pids=()
 node tests/edge.cjs & pids+=($!); node tests/flow.cjs "$FX" & pids+=($!); node tests/link.cjs & pids+=($!)
 for i in 0 1 2; do app --selftest "$FX" --shard $i/3 2> /dev/null & pids+=($!); done
