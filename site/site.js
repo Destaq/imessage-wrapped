@@ -19,3 +19,6 @@ if (phone) {
     });
   }
 }
+
+const demo = document.querySelector(".show iframe"), ready = () => demo.classList.add("ready");
+if (demo.contentWindow.app) ready(); else demo.addEventListener("load", ready);
