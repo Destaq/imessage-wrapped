@@ -1,0 +1,36 @@
+import AppKit
+
+setvbuf(stdout, nil, _IONBF, 0)
+let args = CommandLine.arguments
+func option(_ name: String) -> String? {
+    args.firstIndex(of: name).flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil }
+}
+
+enum Paths {
+    static let home = FileManager.default.homeDirectoryForCurrentUser.path
+    static let messages = option("--db") ?? home + "/Library/Messages/chat.db"
+    static let contacts = option("--contacts") ?? home + "/Library/Application Support/AddressBook"
+}
+
+func ownerName() -> String {
+    option("--name") ?? NSFullUserName().split(separator: " ").first.map(String.init) ?? "you"
+}
+
+// `--json 2026` and `--report` run without a window, for checking the numbers.
+if args.contains("--json") || args.contains("--report") {
+    do {
+        let lib = try Library(messagesPath: Paths.messages, contactsPath: Paths.contacts, owner: ownerName())
+        let payload: Any
+        if let y = option("--json").flatMap(Int.init) { payload = lib.stats(year: y) } else { payload = lib.report }
+        let data = try JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys])
+        print(String(decoding: data, as: UTF8.self))
+        exit(0)
+    } catch {
+        FileHandle.standardError.write(Data("Could not read Messages: \(error)\n".utf8))
+        exit(1)
+    }
+}
+let app = NSApplication.shared
+let delegate = AppDelegate()
+app.delegate = delegate
+app.run()

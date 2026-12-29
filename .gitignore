@@ -1,0 +1,11 @@
+.DS_Store
+build.noindex/
+*.app/
+
+# Never commit real messages or anything made from them
+*.db
+*.db-wal
+*.db-shm
+*.abcddb
+stats*.json
+diagnostics*.json

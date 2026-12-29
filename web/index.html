@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src file:; style-src file: 'unsafe-inline'; font-src file:; img-src file: data:">
+<title>iMessage Wrapped</title>
+<meta name="viewport" content="width=device-width">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="layers" aria-live="polite"></main>
+<div id="typing" aria-hidden="true"><i></i><i></i><i></i></div>
+<header id="chrome" hidden>
+  <nav id="progress" aria-label="Slides"></nav>
+  <div id="tools">
+    <button id="hide" type="button" aria-pressed="false">Hide names</button>
+    <button id="save" type="button">Save image</button>
+    <button id="share" type="button">Share</button>
+  </div>
+</header>
+<button id="prev" class="turn" type="button" aria-label="Back" hidden><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+<button id="next" class="turn" type="button" aria-label="Next" hidden><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+<div id="tip" role="status"></div>
+<script src="kit.js"></script>
+<script src="slides.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
