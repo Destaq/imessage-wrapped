@@ -40,7 +40,7 @@ That prints everything the app may do, and macOS enforces the list. Going online
 
 ## Build it yourself
 
-You need Xcode's command line tools.
+You need Xcode's command line tools and [Node](https://nodejs.org), which compiles the TypeScript.
 
 ```bash
 ./build.sh
@@ -65,7 +65,7 @@ The app appears next to the script. Move it to Applications before you open it, 
 | `Sources/DB.swift`, `Contacts.swift`, `Library.swift` | Read the databases, including text stored only in `attributedBody` |
 | `Sources/Stats.swift` | Works out everything shown, as one JSON object per year |
 | `Sources/App.swift`, `Settings.swift` | The window, the permission, saving, sharing and the time zone |
-| `web/` | The slides, and the story links in `link.js`. Open `web/index.html` in a browser to see them |
+| `web/` | The slides, in TypeScript, and the story links in `link.ts`. Run `npx tsc`, then open `web/index.html` in a browser to see them |
 | `site/` | The website |
 | `tests/` | Invented messages, and the checks that run on them |
 
@@ -77,7 +77,7 @@ The slides run in WebKit's older `WebView`, because the newer `WKWebView` won't 
 tests/run.sh
 ```
 
-It makes a year of invented messages, then checks the numbers against known answers, every slide with awkward data and window sizes, clicking and sharing, damaged story links, and how the app itself draws. The page tests need `playwright-core` and its WebKit. Set `PLAYWRIGHT` and `WEBKIT` if Node can't find them.
+It makes a year of invented messages, then checks the numbers against known answers, every slide with awkward data and window sizes, clicking, saving and sharing, damaged story links, and how the app itself draws. The page tests need `playwright-core` and its WebKit. Set `PLAYWRIGHT` and `WEBKIT` if Node can't find them.
 
 ## License
 

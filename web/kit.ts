@@ -1,47 +1,47 @@
 "use strict";
 const native = !!window.tellApp;
 /* Small drawing helpers shared by every slide. */
-const $ = (s, el = document) => el.querySelector(s);
-const $$ = (s, el = document) => [...el.querySelectorAll(s)];
-const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const n0 = x => Math.round(x).toLocaleString("en-US");
-const plural = (n, one, many = one + "s") => `${n0(n)} ${n === 1 ? one : many}`;
-const pct = x => Math.round(x * 100) + "%";
-const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
-const sum = a => a.reduce((x, y) => x + y, 0);
+const $ = <T extends Element = HTMLElement>(s: string, el: ParentNode = document) => el.querySelector(s) as T;
+const $$ = <T extends Element = HTMLElement>(s: string, el: ParentNode = document) => [...el.querySelectorAll<T>(s)];
+const esc = (s: unknown) => String(s).replace(/[&<>"']/g, c => (({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }) as Record<string, string>)[c]);
+const n0 = (x: number) => Math.round(x).toLocaleString("en-US");
+const plural = (n: number, one: string, many = one + "s") => `${n0(n)} ${n === 1 ? one : many}`;
+const pct = (x: number) => Math.round(x * 100) + "%";
+const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
+const sum = (a: number[]) => a.reduce((x, y) => x + y, 0);
 const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
-const hourName = h => `${h % 12 || 12} ${h < 12 ? "AM" : "PM"}`;
+const hourName = (h: number) => `${h % 12 || 12} ${h < 12 ? "AM" : "PM"}`;
 
-function dur(s) {
+function dur(s: number) {
   if (s < 90) return plural(Math.max(1, Math.round(s)), "second");
   if (s < 5400) return plural(Math.round(s / 60), "minute");
   const h = s / 3600;
   return h < 10 ? `${h.toFixed(1).replace(".0", "")} hours` : `${Math.round(h)} hours`;
 }
-const durShort = s => s < 60 ? `${Math.max(1, Math.round(s))}s` : s < 5400 ? `${Math.round(s / 60)}m` : `${(s / 3600).toFixed(1).replace(".0", "")}h`;
+const durShort = (s: number) => s < 60 ? `${Math.max(1, Math.round(s))}s` : s < 5400 ? `${Math.round(s / 60)}m` : `${(s / 3600).toFixed(1).replace(".0", "")}h`;
 
 /* Seeded randomness, so a slide looks the same every time you come back to it. */
-function rng(seed) {
+function rng(seed: number) {
   let a = seed >>> 0;
   return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 }
 
-const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
-const mix = (a, b, t) => { const x = hex(a), y = hex(b); return "#" + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, "0")).join(""); };
-const ramp = (stops, t) => { const p = clamp(t, 0, 1) * (stops.length - 1), i = Math.min(stops.length - 2, Math.floor(p)); return mix(stops[i], stops[i + 1], p - i); };
+const hex = (h: string) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const mix = (a: string, b: string, t: number) => { const x = hex(a), y = hex(b); return "#" + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, "0")).join(""); };
+const ramp = (stops: string[], t: number) => { const p = clamp(t, 0, 1) * (stops.length - 1), i = Math.min(stops.length - 2, Math.floor(p)); return mix(stops[i], stops[i + 1], p - i); };
 
 const TAIL = `<svg class="tail" viewBox="0 0 56 40" aria-hidden="true"><path d="M0 0H40V10C40 27 45 36 56 39.5C45 41.5 34 39 27 33.5C20 38 10 40 0 40Z"/></svg>`;
-const bubble = (side, html, cls = "", style = "") => `<div class="bubble ${side} ${cls}" style="${style}">${html}${TAIL}</div>`;
+const bubble = (side: "me" | "them", html: string, cls = "", style = "") => `<div class="bubble ${side} ${cls}" style="${style}">${html}${TAIL}</div>`;
 
 /* People. Blue always means you, so nobody else gets it. */
 const HUES = ["#ff4d8d", "#ff8f1f", "#12b5a6", "#8f5bff", "#ff4a32", "#22b84c", "#e0a800", "#d63fd0", "#5b6b8c", "#a05a2c", "#0fa3c7", "#c22f5b"];
-const state = { data: null, hide: false, order: new Map() };
-const clip = (s, n) => { const c = [...s]; if (c.length <= n) return s; const cut = c.slice(0, n).join(""), sp = cut.lastIndexOf(" "); return (sp > n * .5 ? cut.slice(0, sp) : cut.trimEnd()) + "…"; };
-function person(id) {
-  const p = { ...state.data.people[id] }.first ? { ...state.data.people[id] } : { name: "Someone", first: "Someone" };
+const state: { data: Year; years?: number[]; city?: string; hide: boolean; shared?: boolean; order: Map<string, number> } = { data: null!, hide: false, order: new Map() };
+const clip = (s: string, n: number) => { const c = [...s]; if (c.length <= n) return s; const cut = c.slice(0, n).join(""), sp = cut.lastIndexOf(" "); return (sp > n * .5 ? cut.slice(0, sp) : cut.trimEnd()) + "…"; };
+function person(id: Id): Person & { mono: string; color: string } {
+  const known = state.data.people[id], p: Person = known?.first ? { ...known } : { name: "Someone", first: "Someone" };
   const rank = state.order.get(String(id)) ?? 0;
   const color = HUES[rank % HUES.length];
   if (state.hide) return { name: `Friend ${rank + 1}`, first: `Friend ${rank + 1}`, mono: String(rank + 1), color };
@@ -49,25 +49,25 @@ function person(id) {
   const letter = [...p.first].find(c => /\p{L}/u.test(c));
   return { ...p, mono: letter ? letter.toUpperCase() : "#", color };
 }
-const nm = id => esc(person(id).first);
-const groupName = i => state.hide ? `Group ${i + 1}` : esc(clip(state.data.groups[i].name, 30));
-function face(id, d, cls = "") {
+const nm = (id: Id) => esc(person(id).first);
+const groupName = (i: number) => state.hide ? `Group ${i + 1}` : esc(clip(state.data.groups[i].name, 30));
+function face(id: Id, d: number, cls = "") {
   const p = person(id);
   return `<div class="face ${cls}" style="--d:${d}px;--c:${p.color}">${esc(p.mono)}${p.photo ? `<img src="${p.photo}" alt="">` : ""}</div>`;
 }
 
 /* Shrinks one line of text until it fits. */
-function fit(el, width, max) {
+function fit(el: HTMLElement, width: number, max: number) {
   el.style.transition = "none";      // otherwise "Reduce motion" measures the old size
-  el.style.whiteSpace = "nowrap"; el.style.display = "inline-block"; el.style.width = "max-content"; el.style.flexShrink = 0; el.style.fontSize = max + "px";
+  el.style.whiteSpace = "nowrap"; el.style.display = "inline-block"; el.style.width = "max-content"; el.style.flexShrink = "0"; el.style.fontSize = max + "px";
   const w = el.offsetWidth;
   if (w > width) el.style.fontSize = Math.floor(max * width / w) + "px";
 }
 
-function countUp(el, to, ms = 1500) {
+function countUp(el: HTMLElement, to: number, ms = 1500) {
   if (still) { el.textContent = n0(to); return; }
   const t0 = performance.now();
-  (function step(now) {
+  (function step(now: number) {
     if (!el.isConnected) return;
     const t = clamp((now - t0) / ms, 0, 1);
     el.textContent = n0(to * (1 - Math.pow(1 - t, 4)));
@@ -76,38 +76,38 @@ function countUp(el, to, ms = 1500) {
 }
 
 /* Runs until the slide leaves the page. */
-function loop(el, draw) {
+function loop(el: Element, draw: (dt: number, t: number) => unknown) {
   let last = performance.now();
-  (function step(now) {
+  (function step(now: number) {
     if (!el.isConnected) return;
     const dt = Math.min(.033, (now - last) / 1000); last = now;
     if (draw(dt, now / 1000) !== false) requestAnimationFrame(step);
   })(last);
 }
-function canvas2d(c, w, h) {
+function canvas2d(c: HTMLCanvasElement, w: number, h: number) {
   const r = Math.min(3, (window.devicePixelRatio || 1) * (window.__scale || 1));
   c.width = w * r; c.height = h * r;
-  const x = c.getContext("2d"); x.scale(r, r);
+  const x = c.getContext("2d")!; x.scale(r, r);
   return x;
 }
 /* One emoji on a 140-point square. Some, like the red heart, carry an invisible extra character that throws off
    the browser's own centering, so find the painted pixels first and center those. */
-function emojiSprite(k, scale) {
-  const paint = (w, h, s, x, y) => {
+function emojiSprite(k: string, scale: number) {
+  const paint = (w: number, h: number, s: number, x: number, y: number) => {
     const c = document.createElement("canvas"); c.width = w * s; c.height = h * s;
-    const g = c.getContext("2d", { willReadFrequently: s === 1 }); g.scale(s, s);
+    const g = c.getContext("2d", { willReadFrequently: s === 1 })!; g.scale(s, s);
     g.font = "112px 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji'"; g.fillText(k, x, y);
     return c;
   };
-  const px = paint(400, 200, 1, 60, 140).getContext("2d").getImageData(0, 0, 400, 200).data;
+  const px = paint(400, 200, 1, 60, 140).getContext("2d")!.getImageData(0, 0, 400, 200).data;
   let l = 400, r = 0, t = 200, b = 0;
   for (let y = 0, i = 3; y < 200; y++) for (let x = 0; x < 400; x++, i += 4) if (px[i] > 20) { l = Math.min(l, x); r = Math.max(r, x); t = Math.min(t, y); b = Math.max(b, y); }
   return paint(140, 140, scale, r ? 60 + 70 - (l + r + 1) / 2 : 14, r ? 140 + 70 - (t + b + 1) / 2 : 110);
 }
 
 /* The narrator, and the twelve characters it turns into. */
-const LOOKS = {
-  hello:      { c: "#0a7cff", name: "Hello" },
+const LOOKS: Record<Look, { c: string; bg: string; fg: string; name: string }> = {
+  hello:      { c: "#0a7cff", bg: "#fff", fg: "#0c0d12", name: "Hello" },
   owl:        { c: "#5140d8", bg: "#120d3d", fg: "#fff", name: "The Night Owl" },
   lark:       { c: "#ffb627", bg: "#ffe9b8", fg: "#0c0d12", name: "The Early Bird" },
   novelist:   { c: "#2b6b4f", bg: "#cdeedd", fg: "#0c0d12", name: "The Novelist" },
@@ -120,13 +120,13 @@ const LOOKS = {
   sprinter:   { c: "#30d15b", bg: "#0c0d12", fg: "#fff", name: "The Sprinter" },
   ghost:      { c: "#ffffff", bg: "#aeb8c9", fg: "#0c0d12", name: "The Ghost" },
 };
-function mascot(id, w, cls = "") {
+function mascot(id: Look, w: number, cls = "") {
   const { c } = LOOKS[id], dark = "#0c0d12", W = "#fff";
   const eyes = (l = 74, r = 126, y = 78, s = 15) => [l, r].map(x => `<ellipse cx="${x}" cy="${y}" rx="${s}" ry="${s * 1.18}" fill="${W}"/><circle cx="${x + 3}" cy="${y + 2}" r="${s * .55}" fill="${dark}"/><circle cx="${x + 6}" cy="${y - 3}" r="${s * .2}" fill="${W}"/>`).join("");
-  const line = (d, k = dark, sw = 7) => `<path d="${d}" fill="none" stroke="${k}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const line = (d: string, k = dark, sw = 7) => `<path d="${d}" fill="none" stroke="${k}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"/>`;
   const smile = line("M82 108Q100 126 118 108");
-  const heart = (x, y, s, k) => `<path transform="translate(${x} ${y}) scale(${s})" fill="${k}" d="M0 7C-3 1-14-1-14-10-14-19-3-19 0-11 3-19 14-19 14-10 14-1 3 1 0 7Z"/>`;
-  const star = (x, y, s, k) => `<path transform="translate(${x} ${y}) scale(${s})" fill="${k}" d="M0-14Q2-2 14 0 2 2 0 14-2 2-14 0-2-2 0-14Z"/>`;
+  const heart = (x: number, y: number, s: number, k: string) => `<path transform="translate(${x} ${y}) scale(${s})" fill="${k}" d="M0 7C-3 1-14-1-14-10-14-19-3-19 0-11 3-19 14-19 14-10 14-1 3 1 0 7Z"/>`;
+  const star = (x: number, y: number, s: number, k: string) => `<path transform="translate(${x} ${y}) scale(${s})" fill="${k}" d="M0-14Q2-2 14 0 2 2 0 14-2 2-14 0-2-2 0-14Z"/>`;
   let back = "", front = "", look = eyes(), mouth = smile;
   if (id === "owl") {
     back = `<path d="M42 40L34 4 78 26ZM158 40L166 4 122 26Z" fill="${c}"/>`;

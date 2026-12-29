@@ -1,0 +1,12 @@
+{
+  "name": "imessage-wrapped",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "build": "tsc",
+    "test": "tests/run.sh"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3"
+  }
+}

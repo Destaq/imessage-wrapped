@@ -1,0 +1,4 @@
+{
+  "compilerOptions": { "target": "ES2022", "lib": ["ES2023", "DOM", "DOM.Iterable"], "module": "none", "strict": true, "types": [], "newLine": "lf", "skipLibCheck": true },
+  "include": ["web/*.ts", "site/*.ts"]
+}

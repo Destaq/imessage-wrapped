@@ -2,9 +2,10 @@
 # Puts the website together in site/public: the pages, plus the app's own slides under play/.
 set -euo pipefail
 cd "$(dirname "$0")"
+(cd .. && { [ -x node_modules/.bin/tsc ] || npm ci --silent; } && npx tsc)
 mkdir -p public; rm -rf public/*
-cp -R ../web public/play
-cp index.html s.html site.css s.css site.js s.js robots.txt public/
+rsync -a --exclude "*.ts" ../web/ public/play/
+cp index.html s.html site.css s.css site.js s.js stats.js robots.txt public/
 cp -R img media public/
 python3 - <<'P'
 import pathlib

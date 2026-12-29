@@ -12,3 +12,7 @@ diagnostics*.json
 site/public/
 .wrangler/
 dist.noindex/
+node_modules/
+# Compiled from the .ts next to it
+web/*.js
+site/*.js

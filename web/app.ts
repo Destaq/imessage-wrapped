@@ -1,45 +1,46 @@
 "use strict";
 /* Moves between slides, talks to the Mac app, and handles sharing. */
-const tell = (cmd, more = {}) => native && tellApp(JSON.stringify({ cmd, ...more }));
-const layers = $("#layers"), typing = $("#typing"), wait = ms => new Promise(r => setTimeout(r, still ? 0 : ms));
-let deck = [], at = -1, busy = null, current = null;
+const tell = (cmd: string, more: object = {}) => window.tellApp?.(JSON.stringify({ cmd, ...more }));
+const layers = $("#layers"), typing = $("#typing"), wait = (ms: number) => new Promise(r => setTimeout(r, still ? 0 : ms));
+interface Run { over: boolean; anims: Animation[]; skip(): void }
+let deck: Slide[] = [], at = -1, busy: Run | null = null, current: HTMLElement | null = null;
 
-const val = (v, d) => typeof v === "function" ? v(d) : v;
+const val = (v: Color, d: Year) => typeof v === "function" ? v(d) : v;
 
-function scale() { window.__scale = Math.min(innerWidth / 1280, innerHeight / 800); document.documentElement.style.setProperty("--s", window.__scale); }
+function scale() { window.__scale = Math.min(innerWidth / 1280, innerHeight / 800); document.documentElement.style.setProperty("--s", String(window.__scale)); }
 scale();
-let resizing;
+let resizing: ReturnType<typeof setTimeout>;
 addEventListener("resize", () => { scale(); clearTimeout(resizing); resizing = setTimeout(() => { if (at >= 0) redraw(); }, 220); });
 
-function build(s) {
+function build(s: Slide) {
   const d = state.data, el = document.createElement("section");
   el.className = "layer"; el.dataset.id = s.id;
   el.style.setProperty("--bg", val(s.bg, d)); el.style.setProperty("--fg", val(s.fg, d));
   el.innerHTML = `${s.under || ""}<div class="stage">${s.html(d)}</div>`;
   return el;
 }
-function begin(el, s) { el.offsetWidth; el.classList.add("in"); s.start?.(el, state.data); }
+function begin(el: HTMLElement, s: Slide) { el.offsetWidth; el.classList.add("in"); s.start?.(el, state.data); }
 
-function furniture(s) {
+function furniture(s: Slide) {
   const root = document.documentElement.style, bg = val(s.bg, state.data);
   root.setProperty("--chrome", val(s.fg, state.data)); root.setProperty("--chromebg", bg);
   $("#chrome").hidden = false; $("#prev").hidden = at <= 0; $("#next").hidden = at >= deck.length - 1;
   for (const x of [$("#next"), $("#tools")]) for (const [k, v] of [["--chrome", "#0c0d12"], ["--chromebg", "#e9e9eb"]]) s.id === "first" ? x.style.setProperty(k, v) : x.style.removeProperty(k);
   $("#tools").style.color = "var(--chrome)";
-  $("#tools").style.visibility = s.id === "hello" ? "hidden" : "";
+  $("#tools").style.visibility = s.id === "hello" || (state.shared && at === deck.length - 1) ? "hidden" : "";
   closeShare();
   $("#progress").innerHTML = deck.map((x, i) => `<button type="button" aria-label="Slide ${i + 1}" ${i === at ? 'aria-current="true"' : ""} class="${i === at ? "now" : i < at ? "done" : ""}" data-i="${i}"></button>`).join("");
 }
 
 /* The next slide arrives as a typing bubble, then swells to fill the window. */
-const box = side => { const w = 124, h = 74, m = 88; return { left: side ? innerWidth - w - m : m, top: innerHeight - h - 60, w, h }; };
-const inset = b => `inset(${b.top}px ${innerWidth - b.left - b.w}px ${innerHeight - b.top - b.h}px ${b.left}px round 37px)`;
+const box = (side: boolean) => { const w = 124, h = 74, m = 88; return { left: side ? innerWidth - w - m : m, top: innerHeight - h - 60, w, h }; };
+const inset = (b: { left: number; top: number; w: number; h: number }) => `inset(${b.top}px ${innerWidth - b.left - b.w}px ${innerHeight - b.top - b.h}px ${b.left}px round 37px)`;
 const FULL = "inset(0px 0px 0px 0px round 0px)";
 
-async function go(i, quick = false) {
+async function go(i: number, quick = false) {
   if (i < 0 || i >= deck.length || i === at) return;
   if (busy) { busy.skip(); }
-  const back = i < at, s = deck[i], old = current, el = build(s), run = busy = { over: false, anims: [], skip() { this.over = true; this.anims.forEach(a => a.finish()); } };
+  const back = i < at, s = deck[i], old = current, el = build(s), run: Run = busy = { over: false, anims: [], skip() { this.over = true; this.anims.forEach(a => a.finish()); } };
   at = i; current = el; tip.classList.remove("on");
   if (!old || quick || still) {
     layers.append(el); old?.remove(); furniture(s); begin(el, s); busy = null; return;
@@ -80,10 +81,10 @@ function redraw() {
 }
 
 document.fonts.load("20px Bagel", "aš");
-function play(data, years, city) {
+function play(data: Year, years?: number[], city?: string) {
   state.data = data; state.city = city; if (years) state.years = years;
   state.order = new Map();
-  const seen = id => { const k = String(id); if (!state.order.has(k)) state.order.set(k, state.order.size); };
+  const seen = (id: Id | string) => { const k = String(id); if (!state.order.has(k)) state.order.set(k, state.order.size); };
   data.top.forEach(t => seen(t.id)); data.groups.forEach(g => g.members.forEach(m => seen(m.id))); Object.keys(data.people).forEach(seen);
   deck = SLIDES.filter(s => !s.when || s.when(data));
   layers.innerHTML = ""; current = null; at = -1;
@@ -91,44 +92,46 @@ function play(data, years, city) {
 }
 
 /* ---------- Screens before the story ---------- */
-function screen(html) {
+function say(html: string) {
   at = -1; current = null; $("#chrome").hidden = $("#prev").hidden = $("#next").hidden = true;
   layers.innerHTML = `<section class="layer" style="--bg:#fff;--fg:#0c0d12"><div class="stage">${html}</div></section>`;
-  const el = layers.firstChild; el.offsetWidth; el.classList.add("in");
+  const el = layers.firstElementChild as HTMLElement; el.offsetWidth; el.classList.add("in");
 }
-const thread = (rows, who = "hello") => `<div class="abs b" style="left:92px;bottom:92px;transform-origin:50% 100%"><div class="bob">${mascot(who, 250)}</div></div>
+const thread = (rows: string[], who: Look = "hello") => `<div class="abs b" style="left:92px;bottom:92px;transform-origin:50% 100%"><div class="bob">${mascot(who, 250)}</div></div>
   <div class="abs thread talk" style="left:330px;right:92px;bottom:104px;font-size:44px">${rows.join("")}</div>`;
-const SCREENS = {
-  loading: () => screen(thread([bubble("them", "reading your texts", "b", "--i:1"), bubble("them", `<span class="dots"><i></i><i></i><i></i></span>`, "b", "--i:5")])),
-  locked: () => screen(thread([
+const SCREENS: Record<string, (more?: string) => void> = {
+  loading: () => say(thread([bubble("them", "reading your texts", "b", "--i:1"), bubble("them", `<span class="dots"><i></i><i></i><i></i></span>`, "b", "--i:5")])),
+  locked: () => say(thread([
     bubble("them", "i can't read your texts yet", "b", "--i:1"),
     bubble("them", "your Mac wants you to say it's OK", "b", "--i:4"),
     `<div class="b" style="--i:7;transform-origin:0 100%;font:600 23px/1.5 var(--round);background:var(--grey);border-radius:36px;padding:24px 34px;max-width:820px">
       1. Click <b>Open the list</b>, then <b>Show app in Finder</b>.<br>2. Drag iMessage Wrapped from the Finder window onto the list.<br>3. Turn its switch on. If your Mac asks, choose Quit &amp; Reopen.
       <div style="margin-top:8px;font-size:19px;opacity:.7">macOS blocks this app from the internet, and it can only read, never change anything.</div></div>`,
     `<div class="b" style="--i:10;align-self:flex-end;display:flex;gap:12px;transform-origin:100% 100%"><button type="button" class="choice" data-cmd="demo">Try it with made-up texts</button><button type="button" class="choice" data-cmd="reveal">Show app in Finder</button><button type="button" class="choice dark" data-cmd="settings">Open the list</button></div>`])),
-  empty: () => screen(thread([bubble("them", "there are no texts on this Mac", "b", "--i:1"), bubble("them", "turn on Messages in iCloud, let it sync, then come back", "b", "--i:4"),
+  empty: () => say(thread([bubble("them", "there are no texts on this Mac", "b", "--i:1"), bubble("them", "turn on Messages in iCloud, let it sync, then come back", "b", "--i:4"),
     `<button type="button" class="choice b" style="--i:7;align-self:flex-end" data-cmd="demo">Try it with made-up texts</button>`])),
-  move: () => screen(thread([bubble("them", "one thing first", "b", "--i:1"), bubble("them", "drag me into your Applications folder, then open me from there", "b", "--i:4"),
+  move: () => say(thread([bubble("them", "one thing first", "b", "--i:1"), bubble("them", "drag me into your Applications folder, then open me from there", "b", "--i:4"),
     `<button type="button" class="choice b dark" style="--i:8;align-self:flex-end" data-cmd="apps">Open Applications</button>`])),
-  error: m => screen(thread([bubble("them", "something went wrong", "b", "--i:1"), m ? `<div class="b" style="--i:4;font:600 21px/1.5 var(--round);background:var(--grey);border-radius:30px;padding:18px 28px;max-width:820px">${esc(m)}</div>` : "",
+  error: m => say(thread([bubble("them", "something went wrong", "b", "--i:1"), m ? `<div class="b" style="--i:4;font:600 21px/1.5 var(--round);background:var(--grey);border-radius:30px;padding:18px 28px;max-width:820px">${esc(m)}</div>` : "",
     `<button type="button" class="choice b dark" style="--i:7;align-self:flex-end" data-cmd="retry">Try again</button>`])),
 };
 
 /* ---------- Input ---------- */
 const tip = $("#tip");
+const under = (e: Event) => e.target instanceof Element ? e.target : document.documentElement;
 addEventListener("pointermove", e => {
-  const t = e.target.closest?.("[data-tip]");
+  const t = under(e).closest<HTMLElement>("[data-tip]");
   tip.classList.toggle("on", !!t); if (!t) return;
-  tip.textContent = t.dataset.tip;
+  tip.textContent = t.dataset.tip!;
   tip.style.transform = `translate(${clamp(e.clientX - tip.offsetWidth / 2, 8, innerWidth - tip.offsetWidth - 8)}px, ${e.clientY > 70 ? e.clientY - 48 : e.clientY + 26}px)`;
 });
 document.addEventListener("click", e => {
-  if (e.target.closest("a, #sheet label")) return;
-  if (e.target.id === "sheet") return closeShare();
-  const b = e.target.closest("button");
-  if (!b && e.target.closest("#sheet")) return;
-  if (!b) { if (at > 0 && !e.target.closest("[data-tip]")) go(at + (e.clientX < innerWidth * .3 ? -1 : 1)); return; }
+  const hit = under(e);
+  if (hit.closest("a, #sheet label")) return;
+  if (hit.id === "sheet") return closeShare();
+  const b = hit.closest("button");
+  if (!b && hit.closest("#sheet")) return;
+  if (!b) { if (at > 0 && !hit.closest("[data-tip]")) go(at + (e.clientX < innerWidth * .3 ? -1 : 1)); return; }
   b.blur();
   if (b.dataset.i !== undefined) go(+b.dataset.i);
   else if (b.dataset.year) { if (+b.dataset.year !== state.data.year) { if (native) { SCREENS.loading(); tell("year", { year: +b.dataset.year }); } } else go(1); }
@@ -147,7 +150,7 @@ addEventListener("keydown", e => {
   if (at < 0 || e.metaKey || e.ctrlKey || e.altKey) return;
   const k = e.key;
   if (!$("#sheet").hidden) { if (k === "Escape") closeShare(); return; }
-  if ((k === " " || k === "Enter") && e.target.closest("button")) return;
+  if ((k === " " || k === "Enter") && under(e).closest("button")) return;
   if (["ArrowRight", "ArrowDown", " ", "Enter"].includes(k)) go(at + 1);
   else if (["ArrowLeft", "ArrowUp", "Backspace"].includes(k)) go(at - 1);
   else if (k === "Home") go(0, true); else if (k === "End") go(deck.length - 1, true);
@@ -157,45 +160,45 @@ addEventListener("keydown", e => {
 });
 function hideNames() {
   state.hide = !state.hide;
-  const h = $("#hide"); if (h) { h.setAttribute("aria-pressed", state.hide); h.textContent = state.hide ? "Show names" : "Hide names"; }
+  const h = $("#hide"); if (h) { h.setAttribute("aria-pressed", String(state.hide)); h.textContent = state.hide ? "Show names" : "Hide names"; }
   redraw();
 }
 /* ---------- Sharing ---------- */
 function openShare() {
   if (at < 0) return;
-  $("#withNames").checked = $("#withWords").checked = false;
-  $("#withWords").parentElement.hidden = signature(state.data).length < 3;
+  $<HTMLInputElement>("#withNames").checked = $<HTMLInputElement>("#withWords").checked = false;
+  $("#withWords").parentElement!.hidden = signature(state.data).length < 3;
   $("#sheet").hidden = false;
 }
 function closeShare() { $("#sheet").hidden = true; }
-function sendLink(b, how) {
-  const url = storyLink({ names: $("#withNames").checked, words: $("#withWords").checked });
+function sendLink(b: HTMLElement, how: string) {
+  const url = storyLink({ names: $<HTMLInputElement>("#withNames").checked, words: $<HTMLInputElement>("#withWords").checked });
   if (native) tell("link", { how, url }); else navigator.clipboard?.writeText(url).catch(() => {});
   if (how === "copy") { b.textContent = "Copied"; setTimeout(() => b.textContent = "Copy link", 1600); }
 }
-async function shoot(how) {
+async function shoot(how: string) {
   if (at < 0) return;
   document.body.classList.add("shooting");
   await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
-  const s = deck[at], el = s.shot ? $(s.shot, current) : null, r = el ? el.getBoundingClientRect() : { left: 0, top: 0, width: innerWidth, height: innerHeight };
+  const s = deck[at], el = s.shot ? $(s.shot, current!) : null, r = el ? el.getBoundingClientRect() : { left: 0, top: 0, width: innerWidth, height: innerHeight };
   if (native) tell("shoot", { how, x: r.left, y: r.top, w: r.width, h: r.height, name: `iMessage Wrapped ${state.data.year} ${s.id}` });
   else setTimeout(() => app.shot(), 50);
 }
 /* A photo the page cannot decode falls back to the initial underneath it. */
-addEventListener("error", e => { if (e.target.tagName === "IMG") e.target.remove(); else if (e.message) tell("oops", { where: deck[at]?.id || "start", what: `${e.message} (${(e.filename || "").split("/").pop()}:${e.lineno})` }); }, true);
+addEventListener("error", e => { if (e.target instanceof HTMLImageElement) e.target.remove(); else if (e.message) tell("oops", { where: deck[at]?.id || "start", what: `${e.message} (${(e.filename || "").split("/").pop()}:${e.lineno})` }); }, true);
 addEventListener("unhandledrejection", e => { const r = e.reason; tell("oops", { where: deck[at]?.id || "start", what: `${r?.message || r}` }); setTimeout(() => { throw r; }); });
 window.app = {
   play: (json, years, city) => play(typeof json === "string" ? JSON.parse(json) : json, years, city),
   show: (name, more) => SCREENS[name](more),
   shot: () => document.body.classList.remove("shooting"),
 };
-if (!native) $("#tools").innerHTML = `<a href="/" target="_top">Make yours</a>`;
+if (!native) $("#tools").innerHTML = document.documentElement.dataset.mode === "shared" ? `<a class="own" href="/?utm_source=story">Make your own</a>` : `<a href="/" target="_top">Make yours</a>`;
 if (native) { SCREENS.loading(); tell("ready"); }
 else if (document.documentElement.dataset.mode !== "shared") {
   const s = document.createElement("script"), q = new URLSearchParams(location.search);
   s.src = "demo.js";
   s.onload = () => {
-    if (q.get("screen")) return SCREENS[q.get("screen")]();
+    if (q.has("screen")) return SCREENS[q.get("screen")!]();
     app.play(window.DEMO, [2026, 2025]);
     if (q.has("auto") && !still) autoplay();
   };

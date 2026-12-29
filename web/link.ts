@@ -4,17 +4,18 @@
    Each character carries 6 bits. Whole numbers use 5 bits per character plus a "more follows" bit; long series are rounded to 64 steps. */
 const SITE = "https://messages.simonilincev.com/", ABC = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 const FACTS = ["edited", "unsent", "doubles", "sorry", "love", "caps", "photos", "videos", "codes", "questions", "thanks", "voice"];
-const TYPES = ["owl", "lark", "novelist", "rapid", "hype", "ringleader", "poet", "icebreaker", "loyalist", "sprinter", "ghost"];
+const TYPES: Look[] = ["owl", "lark", "novelist", "rapid", "hype", "ringleader", "poet", "icebreaker", "loyalist", "sprinter", "ghost"];
 const LONG = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-const dayIndex = (s, y) => { const m = /^([A-Z][a-z]+) (\d+)/.exec(s || ""), k = m ? LONG.indexOf(m[1]) : -1; return k < 0 ? 0 : 1 + (Date.UTC(y, k, +m[2]) - Date.UTC(y, 0, 1)) / 864e5; };
-const dayName = (i, y) => { const t = new Date(Date.UTC(y, 0, i)); return `${LONG[t.getUTCMonth()]} ${t.getUTCDate()}`; };
+const dayIndex = (s: string | undefined, y: number) => { const m = /^([A-Z][a-z]+) (\d+)/.exec(s || ""), k = m ? LONG.indexOf(m[1]) : -1; return k < 0 ? 0 : 1 + (Date.UTC(y, k, +m![2]) - Date.UTC(y, 0, 1)) / 864e5; };
+const dayName = (i: number, y: number) => { const t = new Date(Date.UTC(y, 0, i)); return `${LONG[t.getUTCMonth()]} ${t.getUTCDate()}`; };
 
-function packStory(d, { names = false, words = false } = {}) {
+function packStory(d: Year, { names = false, words = false } = {}) {
   let out = "";
-  const int = n => { n = Math.max(0, Math.round(+n || 0)); do { const low = n % 32; n = Math.floor(n / 32); out += ABC[low + (n ? 32 : 0)]; } while (n); };
-  const str = s => { const b = btoa(String.fromCharCode(...new TextEncoder().encode(s || ""))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=/g, ""); int(b.length); out += b; };
-  const series = a => { const m = Math.max(1, ...a); int(a.length); int(m); for (const v of a) out += ABC[Math.round(Math.sqrt(v / m) * 63)]; };
-  const ids = [], ref = id => { if (id === undefined || id === null) return 0; let i = ids.indexOf(id); if (i < 0) i = ids.push(id) - 1; return i + 1; };
+  const int = (n: unknown) => put(Number(n));
+  const put = (n: number) => { n = Math.max(0, Math.round(n || 0)); do { const low = n % 32; n = Math.floor(n / 32); out += ABC[low + (n ? 32 : 0)]; } while (n); };
+  const str = (s?: string) => { const b = btoa(String.fromCharCode(...new TextEncoder().encode(s || ""))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=/g, ""); int(b.length); out += b; };
+  const series = (a: number[]) => { const m = Math.max(1, ...a); int(a.length); int(m); for (const v of a) out += ABC[Math.round(Math.sqrt(v / m) * 63)]; };
+  const ids: Id[] = [], ref = (id?: Id | null) => { if (id === undefined || id === null) return 0; let i = ids.indexOf(id); if (i < 0) i = ids.push(id) - 1; return i + 1; };
   const top = d.top.slice(0, 5), starts = d.startRows.map(r => ({ ...r, s: r.me / Math.max(1, r.me + r.them) })).sort((a, b) => b.s - a.s);
   const rows = starts.length > 6 ? [...starts.slice(0, 3), ...starts.slice(-3)] : starts, y = d.year;
   top.forEach(t => ref(t.id));
@@ -26,7 +27,7 @@ function packStory(d, { names = false, words = false } = {}) {
   series(d.days); series(d.week.flat()); series(ABC.slice(26, 52).split("").map(k => d.letters[k] || 0));
   int(d.emojiTotal); int(d.emojiKinds); int(Math.min(20, d.emoji.length)); d.emoji.slice(0, 20).forEach(e => { str(e.k); int(e.n); }); str(d.theirEmoji[0]?.k);
   int(Math.min(5, d.laughMine.length)); d.laughMine.slice(0, 5).forEach(e => { str(e.k); int(e.n); }); str(d.laughTheirs[0]?.k);
-  const sig = words ? signature(d) : []; int(sig.length); sig.forEach(w => { str(clip(w.w, 20)); int(w.n); int(w.x * 10); });
+  const sig = words ? signature(d) : []; int(sig.length); sig.forEach((w: Word) => { str(clip(w.w, 20)); int(w.n); int(w.x * 10); });
   d.tap.given.forEach(int); d.tap.got.forEach(int); int(d.tap.givenTotal); int(d.tap.gotTotal); int(ref(d.tap.fan?.id)); int(d.tap.fan?.n); int(ref(d.tap.funniest?.id));
   FACTS.forEach(k => int(d.facts[k])); const tr = d.traits.slice(0, 3); int(tr.length); tr.forEach(t => int(TYPES.indexOf(t.id)));
   int(top.length);
@@ -37,18 +38,18 @@ function packStory(d, { names = false, words = false } = {}) {
 }
 
 /* Anyone can write a link, so nothing in it is trusted: numbers come out as numbers, text is cut short and loses anything that could be markup. */
-function unpackStory(s) {
+function unpackStory(s: string): Year {
   let at = 0;
   const char = () => { const v = ABC.indexOf(s[at++] || "!"); if (v < 0) throw new Error("This link is cut short."); return v; };
-  const int = () => { let n = 0, k = 1, c; do { c = char(); n += (c % 32) * k; k *= 32; if (k > 2 ** 45) throw new Error("bad number"); } while (c > 31); return n; };
-  const upTo = m => { const n = int(); if (n > m) throw new Error("bad length"); return n; };
+  const int = () => { let n = 0, k = 1, c = 0; do { c = char(); n += (c % 32) * k; k *= 32; if (k > 2 ** 45) throw new Error("bad number"); } while (c > 31); return n; };
+  const upTo = (m: number) => { const n = int(); if (n > m) throw new Error("bad length"); return n; };
   const str = () => { const n = upTo(400), b = s.slice(at, at += n); if (b.length < n) throw new Error("This link is cut short."); return clip(new TextDecoder().decode(Uint8Array.from(atob(b.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0))).replace(/[<>&"`\\\u0000-\u001f\u202a-\u202e\u2066-\u2069]/g, "").trim(), 24); };
   const emoji = () => { const t = str(); return /[A-Za-z' ]/.test(t) ? "" : t; };
-  const series = m => { const n = upTo(m), max = int(); return [...Array(n)].map(() => Math.round((char() / 63) ** 2 * max)); };
-  const many = (m, f) => [...Array(upTo(m))].map(f), who = () => { const i = int(); return i ? { id: Math.min(i, 40) - 1 } : null; };
+  const series = (m: number) => { const n = upTo(m), max = int(); return [...Array(n)].map(() => Math.round((char() / 63) ** 2 * max)); };
+  const many = <T>(m: number, f: (x: unknown, i: number) => T): T[] => [...Array(upTo(m))].map(f), who = () => { const i = int(); return i ? { id: Math.min(i, 40) - 1 } : null; };
   if (int() !== 1) throw new Error("This link needs a newer page.");
-  const y = clamp(int(), 2000, 2100), d = { year: y, me: str(), groups: [], partial: false, people: {} };
-  for (const k of ["sent", "received", "previous", "elapsed", "length", "activeDays", "startWeekday", "peopleCount", "groupCount", "groupTotal", "groupSent", "night", "sentWords", "iStart", "theyStart", "replyMine", "replyTheirs", "longestWords"]) d[k] = int();
+  const y = clamp(int(), 2000, 2100), d = { year: y, me: str(), groups: [], partial: false, people: {} } as unknown as Year;
+  for (const k of ["sent", "received", "previous", "elapsed", "length", "activeDays", "startWeekday", "peopleCount", "groupCount", "groupTotal", "groupSent", "night", "sentWords", "iStart", "theyStart", "replyMine", "replyTheirs", "longestWords"] as const) d[k] = int();
   d.elapsed = clamp(d.elapsed, 1, 366);
   const bi = Math.min(int(), 365), bn = int(), bw = who(), bwn = int();
   d.busiest = { index: bi, n: bn, date: dayName(bi + 1, y), with: bw && { ...bw, n: bwn } };
@@ -62,11 +63,11 @@ function unpackStory(s) {
   d.tap = { given: [...Array(6)].map(int), got: [...Array(6)].map(int), givenTotal: int(), gotTotal: int(), custom: [] };
   const fan = who(), fn = int(), fun = who(); if (fan) d.tap.fan = { ...fan, n: fn }; if (fun) d.tap.funniest = fun;
   d.facts = Object.fromEntries(FACTS.map(k => [k, int()])); d.traits = many(3, () => ({ id: TYPES[int()] || "owl" })); if (!d.traits.length) d.traits = [{ id: "owl" }];
-  d.top = many(5, (_, i) => { const t = { id: i, total: int(), days: int(), streak: int() }, e = int(); t.streakEnd = dayName(e, y); t.mine = int(); t.theirs = int(); const f = int(); if (f) t.since = dayName(f, y); t.emoji = emoji(); const m = series(24); t.months = [...Array(12)].map((_, k) => [m[k * 2] || 0, m[k * 2 + 1] || 0]); const wk = series(54); t.weeks = [...Array(54)].map((_, k) => wk[k] || 0); return t; });
+  d.top = many(5, (_, i) => { const t = { id: i, total: int(), days: int(), streak: int() } as Friend, e = int(); t.streakEnd = dayName(e, y); t.mine = int(); t.theirs = int(); const f = int(); if (f) t.since = dayName(f, y); t.emoji = emoji(); const m = series(24); t.months = [...Array(12)].map((_, k) => [m[k * 2] || 0, m[k * 2 + 1] || 0]); const wk = series(54); t.weeks = [...Array(54)].map((_, k) => wk[k] || 0); return t; });
   d.startRows = many(6, () => ({ id: (who() || { id: 0 }).id, me: int(), them: int() }));
   const names = many(40, str); d.named = names.length > 0;
   for (let i = 0; i < 40; i++) d.people[i] = { first: names[i] || `Friend ${i + 1}`, name: names[i] || `Friend ${i + 1}` };
   if (!d.emoji.length) d.emojiTotal = 0; if (d.elapsed > d.days.length) d.elapsed = d.days.length;
   return d;
 }
-const storyLink = opts => `${SITE}s#${packStory(state.data, opts)}`;
+const storyLink = (opts: { names: boolean; words: boolean }) => `${SITE}s#${packStory(state.data, opts)}`;

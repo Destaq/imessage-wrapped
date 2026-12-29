@@ -17,3 +17,9 @@ const evil = structuredClone(d); evil.me = `<img src=x onerror=alert(1)>`; evil.
 const e = unpackStory(packStory(evil, { names: true, words: true })); assert.ok(!/[<>"&]/.test(e.me + e.people[0].first + e.emoji.map(x => x.k).join("")), "markup survives");
 let threw = 0; for (let i = 0; i < 4000; i++) { const s = [...full]; for (let k = 0; k < 3; k++) s[Math.random() * s.length | 0] = "ABCDEFabcdef0189-_"[Math.random() * 18 | 0]; try { const x = unpackStory(s.join("")); if (/[<>"]/.test(x.me + x.emoji.map(q => q.k) + Object.values(x.people).map(p => p.first))) throw new assert.AssertionError({ message: "markup" }); } catch (err) { if (err instanceof assert.AssertionError) throw err; threw++; } }
 console.log(`links ok (${threw} of 4000 damaged links refused)`);
+// Shared stories never meet the analytics: not in the page, not in its code, and the page's own rules refuse Google.
+const site = dir + "../site/", rules = fs.readFileSync(site + "_headers", "utf8").split(/\n(?=\/)/);
+for (const f of [site + "s.html", site + "s.ts", ...["kit", "slides", "link", "app"].map(x => dir + x + ".ts")]) assert.ok(!/google|gtag|stats\.js/i.test(fs.readFileSync(f, "utf8")), "analytics in " + f);
+for (const path of ["/s\n", "/play/*\n"]) { const r = rules.find(r => r.startsWith(path)); assert.match(r, /script-src 'self';/); assert.doesNotMatch(r, /google|connect-src/); }
+assert.match(fs.readFileSync(site + "stats.ts", "utf8"), /page_location: location\.origin \+ location\.pathname \+ location\.search,/);
+console.log("analytics stay on the landing page");

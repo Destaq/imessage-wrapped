@@ -1,8 +1,8 @@
 "use strict";
 /* Every slide: colours, whether there is enough data for it, its markup, and what moves. */
-const SLIDES = [];
-const slide = s => SLIDES.push(s);
-const tipAttr = t => state.shared ? "" : `data-tip="${esc(t)}"`;   // numbers inside a link are rounded, so they get no exact labels
+const SLIDES: Slide[] = [];
+const slide = (s: Slide) => SLIDES.push(s);
+const tipAttr = (t: string) => state.shared ? "" : `data-tip="${esc(t)}"`;   // numbers inside a link are rounded, so they get no exact labels
 
 /* ---------- Opening thread ---------- */
 slide({
@@ -37,9 +37,9 @@ slide({
   },
   start(el, d) {
     const big = $("#big", el); fit(big, 1120, 330); countUp(big, d.sent + d.received, 2000);
-    $$(".split div", el).forEach(x => x.style.flexGrow = x.dataset.w);
-    const c = $("canvas", el), W = innerWidth, H = innerHeight, x = canvas2d(c, W, H), R = rng(d.sent);
-    const share = d.sent / (d.sent + d.received), rows = [];
+    $$(".split div", el).forEach(x => x.style.flexGrow = x.dataset.w!);
+    const c = $<HTMLCanvasElement>("canvas", el), W = innerWidth, H = innerHeight, x = canvas2d(c, W, H), R = rng(d.sent);
+    const share = d.sent / (d.sent + d.received), rows: { h: number; w: number; me: boolean }[] = [];
     const add = () => { const h = 34 + (R() < .3 ? 24 : 0) + (R() < .1 ? 30 : 0); rows.push({ h, w: W * (.06 + R() * R() * .3), me: R() < share }); return h + 9; };
     let total = 0; while (total < H * 5) total += add();
     const t0 = performance.now(), ms = still ? 1 : 3600;
@@ -58,7 +58,7 @@ slide({
 });
 
 /* ---------- Keyboard ---------- */
-const BOOKS = [["The Great Gatsby", 47000], ["The Hobbit", 95000], ["Pride and Prejudice", 122000], ["Moby-Dick", 206000], ["War and Peace", 587000]];
+const BOOKS: [string, number][] = [["The Great Gatsby", 47000], ["The Hobbit", 95000], ["Pride and Prejudice", 122000], ["Moby-Dick", 206000], ["War and Peace", 587000]];
 slide({
   id: "keys", bg: "#cfd3da", fg: "#0c0d12", when: d => d.sentWords > 200,
   html: d => {
@@ -79,7 +79,7 @@ slide({
 
 /* ---------- Signature words ---------- */
 const PLAIN = new Set("the and for you are was that this with have not but what your its it's from they will just can all one out get got has had him her she his now when there then than them been too how who did don't i'm".split(" "));
-const signature = d => d.signature.filter(w => !PLAIN.has(w.w)).slice(0, 8);
+const signature = (d: Year) => d.signature.filter(w => !PLAIN.has(w.w)).slice(0, 8);
 slide({
   id: "words", bg: "#ff8f1f", fg: "#0c0d12", when: d => signature(d).length >= 3,
   html: d => {
@@ -94,7 +94,7 @@ slide({
 });
 
 /* ---------- The year, day by day ---------- */
-const dayOf = (year, i) => new Date(Date.UTC(year, 0, 1 + i));
+const dayOf = (year: number, i: number) => new Date(Date.UTC(year, 0, 1 + i));
 slide({
   id: "days", bg: "#ffffff", fg: "#0c0d12", when: d => d.activeDays > 5,
   html: d => {
@@ -108,7 +108,7 @@ slide({
       if (peak) hot = { x, y };
       dots += `<circle class="dot" style="--i:${(m * 42 + k * 24)}" cx="${x}" cy="${y}" r="${peak ? 21 : r.toFixed(1)}" fill="${fill}" ${tipAttr(`${DAYS[(d.startWeekday + i) % 7]}, ${MONTHS[m]} ${k + 1}: ${plural(n, "text")}`)}/>`;
     });
-    const w = d.busiest.with, right = hot.x > 760, q = d.quiet;
+    const w = d.busiest.with, right = hot!.x > 760, q = d.quiet;
     const rest = q.days >= 2 ? `Your longest silence was ${q.days} days, from ${q.from} to ${q.to}.`
       : q.days === 1 ? `You only went a single day without texting at a time.` : `You didn't take a single day off.`;
     return `
@@ -117,8 +117,8 @@ slide({
     <svg class="abs" style="left:0;top:0" width="1280" height="800">
       ${MONTHS.map((m, i) => `<text x="70" y="${262 + i * 41}" text-anchor="end" font-size="17" fill="#7a7f8c">${m}</text>`).join("")}${dots}
     </svg>
-    <div class="abs b" style="${right ? `right:${1280 - hot.x + 14}px;transform-origin:100% 100%` : `left:${hot.x + 14}px;transform-origin:0 100%`};top:${hot.y < 290 ? hot.y + 26 : hot.y - 68}px;--i:12;pointer-events:none">
-      <div class="bubble ${right ? "me" : "them"}" style="--c:#ff4d8d;--t:#fff;font-size:21px;font-weight:800;white-space:nowrap">${n0(d.busiest.n)} texts${w ? `, ${n0(w.n)} with ${nm(w.id)}` : ""}${hot.y < 290 ? "" : TAIL}</div>
+    <div class="abs b" style="${right ? `right:${1280 - hot!.x + 14}px;transform-origin:100% 100%` : `left:${hot!.x + 14}px;transform-origin:0 100%`};top:${hot!.y < 290 ? hot!.y + 26 : hot!.y - 68}px;--i:12;pointer-events:none">
+      <div class="bubble ${right ? "me" : "them"}" style="--c:#ff4d8d;--t:#fff;font-size:21px;font-weight:800;white-space:nowrap">${n0(d.busiest.n)} texts${w ? `, ${n0(w.n)} with ${nm(w.id)}` : ""}${hot!.y < 290 ? "" : TAIL}</div>
     </div>`;
   },
 });
@@ -134,7 +134,7 @@ slide({
       const L = 26 + n / max * 200;
       return `<g transform="translate(${cx} ${cy}) rotate(${h * 15 + 180})" ${tipAttr(`${hourName(h)}: ${plural(n, "text")}`)}><rect x="-15" y="96" width="30" height="230" fill="transparent"/><rect class="petal" style="--i:${h};transform-origin:0 100px" x="-13.5" y="100" width="27" height="${L.toFixed(1)}" rx="13.5" fill="${SKY[h]}"/></g>`;
     }).join("");
-    const lab = [[0, "midnight", 0, 78], [6, "6 AM", 64, 0], [12, "noon", 0, -66], [18, "6 PM", -64, 0]];
+    const lab = [[0, "midnight", 0, 78], [6, "6 AM", 64, 0], [12, "noon", 0, -66], [18, "6 PM", -64, 0]] as const;
     const share = d.night / d.sent, np = d.nightPerson;
     return `
     <div class="abs" style="left:80px;top:0;height:800px;width:430px;display:flex;flex-direction:column;justify-content:center;gap:30px"><div class="h r" style="font-size:92px">You peak at ${hourName(peak)}.</div>
@@ -148,7 +148,7 @@ slide({
     ${state.city ? `<div class="abs r zone noshot" style="left:80px;bottom:36px;--i:8">${esc(state.city)} time · <button type="button" data-cmd="clock">Change</button></div>` : ""}`;
   },
   start(el, d) {
-    const c = $("canvas", el), W = innerWidth, H = innerHeight, x = canvas2d(c, W, H), R = rng(d.night + 7);
+    const c = $<HTMLCanvasElement>("canvas", el), W = innerWidth, H = innerHeight, x = canvas2d(c, W, H), R = rng(d.night + 7);
     const stars = [...Array(150)].map(() => ({ x: R() * W, y: R() * H, r: .5 + R() * R() * 1.8, p: R() * 6, s: .5 + R() }));
     loop(c, (dt, t) => {
       x.clearRect(0, 0, W, H);
@@ -196,7 +196,7 @@ slide({
       const D = size[i], left = x; x += D + Math.min(gap, 40);
       return { i, D, left };
     });
-    const shift = (1280 - (balls.at(-1).left + balls.at(-1).D) - 70) / 2;
+    const shift = (1280 - (balls.at(-1)!.left + balls.at(-1)!.D) - 70) / 2;
     const share = sum(five.map(t => t.total)) / Math.max(1, d.sent + d.received - (d.groupTotal ?? sum(d.groups.map(g => g.total))));
     return `
     <div class="abs h r" style="left:80px;top:100px;width:1100px">Your people.</div>
@@ -208,7 +208,7 @@ slide({
       <div class="h five-n" data-w="${Math.max(b.D + 26, 158)}" data-m="${b.i ? 34 : 48}">${b.i + 1}. ${nm(five[b.i].id)}</div>
       <div class="p num" style="font-size:20px;margin-top:4px">${n0(five[b.i].total)}</div></div>`).join("")}`;
   },
-  start(el) { $$(".five-n", el).forEach(x => fit(x, +x.dataset.w, +x.dataset.m)); },
+  start(el) { $$(".five-n", el).forEach(x => fit(x, +x.dataset.w!, +x.dataset.m!)); },
 });
 
 /* ---------- Number one ---------- */
@@ -245,13 +245,13 @@ slide({
   id: "seasons", bg: "#0c0d12", fg: "#ffffff", when: d => d.top.length >= 3 && d.elapsed > 60,
   html: d => {
     const who = d.top.slice(0, 8), n = Math.min(52, Math.ceil(d.elapsed / 7)), K = [1, 3, 5, 3, 1];
-    const smooth = w => [...Array(n)].map((_, i) => { let a = 0, b = 0; K.forEach((k, j) => { const q = i + j - 2; if (q >= 0 && q < n) { a += k * w[q]; b += k; } }); return a / b; });
+    const smooth = (w: number[]) => [...Array(n)].map((_, i) => { let a = 0, b = 0; K.forEach((k, j) => { const q = i + j - 2; if (q >= 0 && q < n) { a += k * w[q]; b += k; } }); return a / b; });
     const S = who.map(t => smooth(t.weeks)), mass = S.map((s, i) => ({ i, c: sum(s.map((v, x) => v * x)) / Math.max(1, sum(s)) })).sort((a, b) => a.c - b.c);
-    const order = []; mass.forEach((m, i) => i % 2 ? order.push(m.i) : order.unshift(m.i));
-    const tot = S[0].map((_, x) => sum(S.map(s => s[x]))), H = 420, k = H / Math.max(...tot), L = 40, W = 1200, mid = 458, px = x => L + x * W / (n - 1);
+    const order: number[] = []; mass.forEach((m, i) => i % 2 ? order.push(m.i) : order.unshift(m.i));
+    const tot = S[0].map((_, x) => sum(S.map(s => s[x]))), H = 420, k = H / Math.max(...tot), L = 40, W = 1200, mid = 458, px = (x: number) => L + x * W / (n - 1);
     const base = tot.map(t => mid - t * k / 2);
     let paths = "", labels = "";
-    const curve = pts => pts.map((p, i) => { if (!i) return `${p[0].toFixed(1)} ${p[1].toFixed(1)}`; const q = pts[i - 1], m = (q[0] + p[0]) / 2; return `C${m.toFixed(1)} ${q[1].toFixed(1)} ${m.toFixed(1)} ${p[1].toFixed(1)} ${p[0].toFixed(1)} ${p[1].toFixed(1)}`; }).join("");
+    const curve = (pts: number[][]) => pts.map((p, i) => { if (!i) return `${p[0].toFixed(1)} ${p[1].toFixed(1)}`; const q = pts[i - 1], m = (q[0] + p[0]) / 2; return `C${m.toFixed(1)} ${q[1].toFixed(1)} ${m.toFixed(1)} ${p[1].toFixed(1)} ${p[0].toFixed(1)} ${p[1].toFixed(1)}`; }).join("");
     for (const i of order) {
       const a = base.map((y, x) => [px(x), y]), b = base.map((y, x) => [px(x), y + S[i][x] * k]);
       b.forEach((p, x) => base[x] = p[1]);
@@ -262,11 +262,11 @@ slide({
       if (best > 24) { const fs = clamp(best * .5, 17, 54), half = pr.first.length * fs * .3; labels += `<text class="fat" pointer-events="none" x="${clamp(px(bx), L + half + 6, L + W - half - 6).toFixed(0)}" y="${((a[bx][1] + b[bx][1]) / 2 + fs * .33).toFixed(0)}" text-anchor="middle" font-size="${fs.toFixed(0)}" fill="#fff">${esc(pr.first)}</text>`; }
     }
     /* Who took over the most from the first half of the year to the second */
-    const half = Math.floor(n / 2), part = (s, a, b) => sum(s.slice(a, b)) / Math.max(1, sum(tot.slice(a, b)));
+    const half = Math.floor(n / 2), part = (s: number[], a: number, b: number) => sum(s.slice(a, b)) / Math.max(1, sum(tot.slice(a, b)));
     const delta = S.map((s, i) => ({ i, v: part(s, half, n) - part(s, 0, half) })).sort((a, b) => b.v - a.v), up = delta[0], down = delta.at(-1);
     return `
     <div class="abs h r" style="left:80px;top:96px;width:1120px;font-size:72px">Who you talked to, and when.</div>
-    <div class="abs p r" style="left:80px;top:180px;width:1100px;--i:1">${up.v > .04 && down.v < -.04 ? `More ${nm(who[up.i].id)} as the year went on, and less ${nm(who[down.i].id)}.` : "Each band is a person. The wider it gets, the more you texted."}</div>
+    <div class="abs p r" style="left:80px;top:180px;width:1100px;--i:1">${up.v > .04 && down!.v < -.04 ? `More ${nm(who[up.i].id)} as the year went on, and less ${nm(who[down!.i].id)}.` : "Each band is a person. The wider it gets, the more you texted."}</div>
     <svg class="abs stream" style="left:0;top:0;overflow:visible" width="1280" height="800" data-l="${L}" data-w="${W}" data-n="${n}">
       <defs><clipPath id="wipe"><rect id="wiper" x="0" y="200" width="0" height="560"/></clipPath></defs>
       <g clip-path="url(#wipe)">${paths}${labels}</g>
@@ -275,20 +275,20 @@ slide({
   },
   start(el, d) {
     const r = $("#wiper", el), t0 = performance.now(), svg = $(".stream", el), who = d.top.slice(0, 8);
-    loop(r, () => { const t = clamp((performance.now() - t0) / (still ? 1 : 2200), 0, 1); r.setAttribute("width", 1280 * (1 - Math.pow(1 - t, 3))); return t < 1; });
+    loop(r, () => { const t = clamp((performance.now() - t0) / (still ? 1 : 2200), 0, 1); r.setAttribute("width", String(1280 * (1 - Math.pow(1 - t, 3)))); return t < 1; });
     svg.addEventListener("pointermove", e => {
-      const p = e.target.closest("[data-s]");
+      const p = under(e).closest<SVGElement>("[data-s]");
       svg.classList.toggle("focus", !!p); $$("path.on", svg).forEach(x => x.classList.remove("on"));
       if (!p) return;
       p.classList.add("on");
-      const b = svg.getBoundingClientRect(), x = (e.clientX - b.left) / b.width * 1280, w = clamp(Math.round((x - +svg.dataset.l) / +svg.dataset.w * (+svg.dataset.n - 1)), 0, +svg.dataset.n - 1);
-      const day = dayOf(d.year, w * 7), t = who[+p.dataset.s];
+      const b = svg.getBoundingClientRect(), x = (e.clientX - b.left) / b.width * 1280, w = clamp(Math.round((x - +svg.dataset.l!) / +svg.dataset.w! * (+svg.dataset.n! - 1)), 0, +svg.dataset.n! - 1);
+      const day = dayOf(d.year, w * 7), t = who[+p.dataset.s!];
       p.dataset.tip = `${person(t.id).first}, week of ${MONTHS[day.getUTCMonth()]} ${day.getUTCDate()}: ${plural(t.weeks[w], "text")}`;
     });
     svg.addEventListener("pointerleave", () => svg.classList.remove("focus"));
   },
 });
-const dayNo = (y, m) => (Date.UTC(y, m, 1) - Date.UTC(y, 0, 1)) / 864e5;
+const dayNo = (y: number, m: number) => (Date.UTC(y, m, 1) - Date.UTC(y, 0, 1)) / 864e5;
 
 /* ---------- Who texts first ---------- */
 slide({
@@ -298,7 +298,7 @@ slide({
     const me = d.iStart / (d.iStart + d.theyStart);
     const rows = d.startRows.map(r => ({ ...r, s: r.me / (r.me + r.them) })).sort((a, b) => b.s - a.s);
     const chase = rows.filter(r => r.s > .5).slice(0, 3), chased = rows.filter(r => r.s < .5).reverse().slice(0, 3);
-    const list = (rs, mine) => rs.map((r, i) => `<div class="b" style="display:flex;align-items:center;gap:16px;margin-top:14px;--i:${i + 7};transform-origin:${mine ? 0 : 100}% 50%;${mine ? "" : "flex-direction:row-reverse"}">${face(r.id, 58)}<div style="${mine ? "" : "text-align:right"}"><b style="font-size:25px">${nm(r.id)}</b><div style="font-size:18px" class="quiet">${mine ? "you" : "they"} start ${pct(mine ? r.s : 1 - r.s)} of the time</div></div></div>`).join("");
+    const list = (rs: (StartRow & { s: number })[], mine: boolean) => rs.map((r, i) => `<div class="b" style="display:flex;align-items:center;gap:16px;margin-top:14px;--i:${i + 7};transform-origin:${mine ? 0 : 100}% 50%;${mine ? "" : "flex-direction:row-reverse"}">${face(r.id, 58)}<div style="${mine ? "" : "text-align:right"}"><b style="font-size:25px">${nm(r.id)}</b><div style="font-size:18px" class="quiet">${mine ? "you" : "they"} start ${pct(mine ? r.s : 1 - r.s)} of the time</div></div></div>`).join("");
     return `
     <div class="abs r" style="left:80px;top:110px"><div class="h" style="font-size:60px">You text first</div><div class="h num" style="font-size:210px;line-height:1">${Math.round(me * 100)}%</div></div>
     <div class="abs r" style="right:80px;top:110px;text-align:right;color:#0c0d12;--i:2"><div class="h" style="font-size:60px">They do</div><div class="h num" style="font-size:210px;line-height:1">${100 - Math.round(me * 100)}%</div></div>
@@ -315,7 +315,7 @@ slide({
     const rows = d.top.filter(t => t.mine && t.theirs).slice(0, 7), a = d.replyMine, b = d.replyTheirs;
     const vals = rows.flatMap(r => [r.mine, r.theirs]), ticks = [10, 30, 60, 300, 900, 3600, 10800, 43200];
     const lo = Math.max(5, Math.min(...vals) * .7), hi = Math.max(...vals) * 1.4, X = 330, W = 860, Y = 326, rh = Math.min(56, 392 / Math.max(1, rows.length));
-    const px = v => X + Math.log(v / lo) / Math.log(hi / lo) * W;
+    const px = (v: number) => X + Math.log(v / lo) / Math.log(hi / lo) * W;
     const quick = [...rows].sort((x, y) => x.theirs - y.theirs)[0], slow = [...rows].sort((x, y) => y.theirs - x.theirs)[0];
     return `
     <div class="abs h r" style="left:80px;top:96px;width:1120px;font-size:76px">You reply in ${dur(a)}.<br>They take ${dur(b)}.</div>
@@ -332,17 +332,19 @@ slide({
 });
 
 /* ---------- Group chats: constellation ---------- */
+/** Someone you share group chats with: gs are the chats, the rest is where they sit in the drawing. */
+interface Member { id: Id; n: number; gs: number[]; r: number; a: number; x: number; y: number }
 slide({
   id: "groups", bg: "#101a4a", fg: "#ffffff", when: d => d.groups.length >= 1 && d.groups[0].total > 30,
   html: d => {
     const gs = d.groups.slice(0, 5).map((g, i) => ({ ...g, i, color: ["#ffd426", "#ff4d8d", "#30d15b", "#ff8f1f", "#8fd3ff"][i] }));
-    const C = [872, 420], nodes = new Map();
+    const C = [872, 420], nodes = new Map<Id, Member>();
     gs.forEach((g, gi) => g.members.slice(0, 8).forEach(m => {
-      const o = nodes.get(m.id) || { id: m.id, n: 0, gs: [] }; o.n += m.n; o.gs.push(gi); nodes.set(m.id, o);
+      const o = nodes.get(m.id) || { id: m.id, n: 0, gs: [], r: 0, a: 0, x: 0, y: 0 }; o.n += m.n; o.gs.push(gi); nodes.set(m.id, o);
     }));
     /* People sit on a ring around you, ordered so that friends who share a chat are neighbours. */
     const list = [...nodes.values()].sort((a, b) => b.n - a.n).slice(0, 16), max = Math.max(...list.map(o => o.n));
-    const ang = gi => gi / gs.length * Math.PI * 2;
+    const ang = (gi: number) => gi / gs.length * Math.PI * 2;
     for (const o of list) {
       const w = o.gs.map(g => 1 / gs[g].members.length);
       o.r = 22 + 26 * Math.sqrt(o.n / max);
@@ -352,10 +354,10 @@ slide({
       const t = i / list.length * Math.PI * 2 - Math.PI * .72, far = list.length > 11 && i % 2 ? .74 : 1;
       o.x = C[0] + Math.cos(t) * 282 * far; o.y = C[1] + Math.sin(t) * 232 * far;
     });
-    const hull = pts => {
+    const hull = (pts: number[][]) => {
       if (pts.length < 3) return pts;
-      const s = [...pts].sort((a, b) => a[0] - b[0] || a[1] - b[1]), cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
-      const half = q => { const h = []; for (const p of q) { while (h.length > 1 && cr(h.at(-2), h.at(-1), p) <= 0) h.pop(); h.push(p); } h.pop(); return h; };
+      const s = [...pts].sort((a, b) => a[0] - b[0] || a[1] - b[1]), cr = (o: number[], a: number[], b: number[]) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+      const half = (q: number[][]) => { const h: number[][] = []; for (const p of q) { while (h.length > 1 && cr(h.at(-2)!, h.at(-1)!, p) <= 0) h.pop(); h.push(p); } h.pop(); return h; };
       return [...half(s), ...half([...s].reverse())];
     };
     const halos = gs.map((g, gi) => {
@@ -383,7 +385,9 @@ slide({
 });
 
 /* ---------- Emoji pile ---------- */
-const pileSize = d => Math.min(120, sum(d.emoji.map(e => e.n)));
+/** One emoji in the pile. px and py are where it was a moment ago. */
+interface Falling { e: string; r: number; x: number; y: number; px: number; py: number; a: number }
+const pileSize = (d: Year) => Math.min(120, sum(d.emoji.map(e => e.n)));
 slide({
   id: "emoji", bg: "#ffc4da", fg: "#0c0d12", when: d => d.emojiTotal >= 20,
   under: `<canvas class="full"></canvas>`,
@@ -395,15 +399,15 @@ slide({
   },
   start(el, d) {
     // Apple draws 🫡 with one side cut off flat, which looks broken when it tumbles.
-    const c = $("canvas", el), W = innerWidth, H = innerHeight, x = canvas2d(c, W, H), R = rng(d.emojiTotal), u = Math.min(W / 1280, H / 800);
+    const c = $<HTMLCanvasElement>("canvas", el), W = innerWidth, H = innerHeight, x = canvas2d(c, W, H), R = rng(d.emojiTotal), u = Math.min(W / 1280, H / 800);
     // Every emoji in the pile stands for the same number of sends, so the mix is the real mix: walk along all of them
     // in order of use and take one at every even step. Rare ones share the last few places.
-    const top = d.emoji.filter(e => e.k !== "🫡"), N = pileSize(d), bodies = [], sprites = new Map(), picked = [];
+    const top = d.emoji.filter(e => e.k !== "🫡"), N = pileSize(d), bodies: Falling[] = [], sprites = new Map<string, HTMLCanvasElement>(), picked: string[] = [];
     for (let j = 0, k = 0, upTo = top[0]?.n || 0; j < N && top.length; j++) { while ((j + .5) / N * sum(top.map(e => e.n)) > upTo && k < top.length - 1) upTo += top[++k].n; picked.push(top[k].k); }
     const size = Math.min(48 * u, Math.sqrt(.36 * W * H / Math.max(1, N) / Math.PI));
-    picked.map(e => [R(), e]).sort((a, b) => a[0] - b[0]).forEach(([, e]) => bodies.push({ e, r: size }));
+    picked.map((e): [number, string] => [R(), e]).sort((a, b) => a[0] - b[0]).forEach(([, e]) => bodies.push({ e, r: size, x: 0, y: 0, px: 0, py: 0, a: 0 }));
     const q = 2 * Math.min(2, devicePixelRatio || 1);
-    const sprite = k => { if (!sprites.has(k)) sprites.set(k, emojiSprite(k, q)); return sprites.get(k); };
+    const sprite = (k: string) => { if (!sprites.has(k)) sprites.set(k, emojiSprite(k, q)); return sprites.get(k)!; };
     new Set(picked).forEach(sprite);
     bodies.forEach((b, i) => { b.x = b.r + R() * (W - 2 * b.r); b.y = -b.r - i * 17 * u; b.px = b.x - (R() - .5) * 3; b.py = b.y; b.a = R() * 6 - 3; });
     const mouse = { x: -999, y: -999 };
@@ -459,7 +463,7 @@ slide({
 });
 
 /* ---------- Laughing ---------- */
-const LAUGH = { lol: "lol", lmao: "lmao", haha: "haha", hehe: "hehe", rofl: "rofl", xd: "xd" };
+const LAUGH: Record<string, string> = { lol: "lol", lmao: "lmao", haha: "haha", hehe: "hehe", rofl: "rofl", xd: "xd" };
 slide({
   id: "laugh", bg: "#ff4a32", fg: "#ffffff", when: d => sum(d.laughMine.map(x => x.n)) >= 20,
   under: `<div class="full" id="ha"></div>`,
@@ -483,7 +487,7 @@ slide({
       n.textContent = n0(l.n);
       n.style.cssText = `position:absolute;top:${y}px;left:${end + 18 * s}px;font:800 ${26 * s}px/${fs}px var(--round);opacity:0;transition:opacity .4s ${still ? 0 : 1.1 + i * .16}s`;
       box.append(row, n); row.offsetWidth;
-      row.style.clipPath = "inset(0 0 0 0)"; n.style.opacity = 1;
+      row.style.clipPath = "inset(0 0 0 0)"; n.style.opacity = "1";
       y += fs * .98;
     });
   },
@@ -493,7 +497,7 @@ slide({
 slide({
   id: "facts", bg: "#eceef2", fg: "#0c0d12", when: d => d.sent > 50,
   html: d => {
-    const f = d.facts, q = [], add = (n, ask, say) => n > 0 && q.push([ask, say]);
+    const f = d.facts, q: string[][] = [], add = (n: number, ask: string, say: string) => n > 0 && q.push([ask, say]);
     add((f.edited || 0) + (f.unsent || 0), "any regrets?", [f.edited && `${n0(f.edited)} edited`, f.unsent && `${n0(f.unsent)} unsent`].filter(Boolean).join(", "));
     add(f.doubles, "ever double text?", plural(f.doubles, "time"));
     add(f.sorry, "said sorry?", plural(f.sorry, "time"));
@@ -501,7 +505,7 @@ slide({
     add(f.caps, "did you yell?", `${plural(f.caps, "text")} IN CAPS`);
     add((f.photos || 0) + (f.videos || 0), "send any pics?", [f.photos && plural(f.photos, "photo"), f.videos && plural(f.videos, "video")].filter(Boolean).join(", "));
     add(f.codes, "who else texted?", `robots, with ${plural(f.codes, "login code")}`);
-    add(d.longestWords > 25 && d.longestTo, "longest text?", `${n0(d.longestWords)} words${d.longestTo && d.longestTo.id !== undefined ? ` to ${nm(d.longestTo.id)}` : ""}`);
+    add(d.longestTo && d.longestWords > 25 ? 1 : 0, "longest text?", `${n0(d.longestWords)} words${d.longestTo && d.longestTo.id !== undefined ? ` to ${nm(d.longestTo.id)}` : ""}`);
     add(f.questions, "ask a lot of questions?", n0(f.questions || 0));
     add(f.thanks, "say thank you?", plural(f.thanks || 0, "time"));
     add(f.voice, "voice messages?", n0(f.voice || 0));
@@ -514,7 +518,7 @@ slide({
 });
 
 /* ---------- Which texter are you ---------- */
-const WHY = {
+const WHY: Partial<Record<Look, (d: Year) => string>> = {
   owl: d => `${pct(d.night / d.sent)} of your texts went out between midnight and 5 AM.`,
   lark: d => `${n0(sum(d.hours.slice(5, 8)))} of your texts were out before 8 in the morning.`,
   novelist: d => `Your average text runs ${n0(d.sentWords / d.sent)} words. Some people send letters shorter than that.`,
@@ -535,7 +539,7 @@ slide({
     <div class="abs b" style="left:-6px;top:120px;--i:1;transform-origin:30% 90%"><div class="bob">${mascot(a.id, 720)}</div></div>
     <div class="abs p r" style="left:690px;top:170px;font-size:30px;font-weight:800;--i:4">Your texting type</div>
     <div class="abs h r" style="left:686px;top:216px;width:540px;font-size:104px;--i:5">${LOOKS[a.id].name}</div>
-    <div class="abs p r" style="left:690px;top:446px;width:500px;font-size:27px;--i:7">${WHY[a.id](d)}</div>
+    <div class="abs p r" style="left:690px;top:446px;width:500px;font-size:27px;--i:7">${WHY[a.id]!(d)}</div>
     <div class="abs r" style="left:690px;top:612px;display:flex;gap:34px;align-items:center;--i:9">
       ${[b, c].filter(Boolean).map(t => `<div style="display:flex;align-items:center;gap:10px" ${tipAttr(LOOKS[t.id].name)}>${mascot(t.id, 104)}<div style="font-size:19px;font-weight:700;width:120px;line-height:1.2">some ${LOOKS[t.id].name.replace("The ", "")}</div></div>`).join("")}
     </div>`;
@@ -546,9 +550,9 @@ slide({
 slide({
   id: "poster", bg: "#0c0d12", fg: "#ffffff",
   html: d => {
-    const t = d.top.slice(0, 5), look = LOOKS[d.traits[0].id], peak = d.hours.indexOf(Math.max(...d.hours)), streak = d.top.reduce((a, b) => b.streak > a.streak ? b : a, { streak: 0 });
-    const B = (x, y, w, h, c, k, side, i, inner, extra = "") => `<div class="abs b" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;--i:${i};transform-origin:${side === "me" ? 100 : 0}% 100%"><div class="bubble ${side}" style="--c:${c};--t:${k};width:100%;height:100%;--r:42px;padding:22px 28px;display:block;${extra}">${inner}${TAIL}</div></div>`;
-    const cap = s => `<div style="font-size:19px;font-weight:700;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${s}</div>`;
+    const t = d.top.slice(0, 5), look = LOOKS[d.traits[0].id], peak = d.hours.indexOf(Math.max(...d.hours)), streak = d.top.reduce((a, b) => b.streak > a.streak ? b : a, { streak: 0 } as Partial<Friend> & { streak: number });
+    const B = (x: number, y: number, w: number, h: number, c: string, k: string, side: string, i: number, inner: string, extra = "") => `<div class="abs b" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;--i:${i};transform-origin:${side === "me" ? 100 : 0}% 100%"><div class="bubble ${side}" style="--c:${c};--t:${k};width:100%;height:100%;--r:42px;padding:22px 28px;display:block;${extra}">${inner}${TAIL}</div></div>`;
+    const cap = (s: string) => `<div style="font-size:19px;font-weight:700;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${s}</div>`;
     return `
     <div class="abs" id="card" style="left:110px;top:88px;width:1060px;height:606px;background:#fff;border-radius:46px;color:#0c0d12">
       ${B(34, 32, 560, 204, "#0a7cff", "#fff", "me", 1, `${cap(`${(state.hide && !state.shared) || !d.me ? "My" : esc(d.me) + "'s"} ${d.year} in texts`)}<div class="h num" id="pn" style="font-size:134px;line-height:1.05">${n0(d.sent + d.received)}</div>`)}
@@ -561,7 +565,7 @@ slide({
       <div class="abs" style="left:0;right:0;bottom:7px;text-align:center;font-size:15px;font-weight:700;color:#7a7f8c">messages.simonilincev.com</div>
     </div>
     <div class="abs noshot r" style="left:0;right:0;top:718px;display:flex;justify-content:center;gap:12px;--i:10">
-      ${native ? `<button type="button" class="choice" data-share>Share</button><button type="button" class="choice" data-save>Save image</button>` : `<a class="choice" href="/" target="_top">Make yours</a>`}<button type="button" class="choice" data-again>Watch again</button>
+      ${native ? `<button type="button" class="choice" data-share>Share</button><button type="button" class="choice" data-save>Save image</button>` : state.shared ? `<a class="choice blue" href="/?utm_source=story">Make your own</a>` : `<a class="choice" href="/" target="_top">Make yours</a>`}<button type="button" class="choice" data-again>Watch again</button>
     </div>`;
   },
   start(el) { fit($("#pn", el), 500, 134); $$(".pp", el).forEach(x => fit(x, 166, 25)); fit($(".pt", el), 340, 44); },

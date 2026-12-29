@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds "iMessage Wrapped.app" next to this script. Needs only Xcode's command line tools.
+# Builds "iMessage Wrapped.app" next to this script. Needs Xcode's command line tools and Node.
 # `./build.sh --test FOLDER` builds a separate copy that may also use FOLDER, so tests can run on invented messages.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -8,13 +8,14 @@ BUNDLE=com.simonilincev.imessage-wrapped
 TEST=""; [ "${1:-}" = "--test" ] && { TEST=$(cd "$2" && pwd -P); APP="Test.noindex.app"; BUNDLE+=.test; }
 OUT=build.noindex/$$         # .noindex keeps half-built copies out of Spotlight
 rm -rf "$OUT"; mkdir -p "$OUT/$APP/Contents/MacOS" "$OUT/$APP/Contents/Resources"
-pids=()
+[ -x node_modules/.bin/tsc ] || npm ci --silent
+pids=(); npx tsc & pids+=($!)
 for arch in arm64 x86_64; do
-  swiftc -O -swift-version 5 -target "$arch-apple-macos13.0" Sources/*.swift -lsqlite3 -o "$OUT/$arch" & pids+=($!)
+  swiftc -O -swift-version 5 -target "$arch-apple-macos13.0" Sources/*.swift ${TEST:+tests/Clicks.swift -D TEST} -lsqlite3 -o "$OUT/$arch" & pids+=($!)
 done
 for p in "${pids[@]}"; do wait "$p"; done
 lipo -create "$OUT/arm64" "$OUT/x86_64" -output "$OUT/$APP/Contents/MacOS/iMessage Wrapped"
-cp -R web "$OUT/$APP/Contents/Resources/web"
+rsync -a --exclude "*.ts" web/ "$OUT/$APP/Contents/Resources/web/"
 cp AppIcon.icns "$OUT/$APP/Contents/Resources/"
 cat > "$OUT/$APP/Contents/Info.plist" <<P
 <?xml version="1.0" encoding="UTF-8"?>

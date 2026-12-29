@@ -184,7 +184,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WebFrameLoadDelegate, 
     }
     private func start(_ json: String) {
         call("app.play", json, years, Clock.city(Clock.zone.identifier))
-        if let selfTest { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.capture(URL(fileURLWithPath: selfTest)) } }
+        if let selfTest { DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+            #if TEST
+            if args.contains("--clicks") { return Clicks.run(self.web) }
+            #endif
+            self.capture(URL(fileURLWithPath: selfTest))
+        } }
     }
 
     private func demo() {
