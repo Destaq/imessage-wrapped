@@ -9,7 +9,7 @@ A Mac app that turns a year of Messages into a story you click through: totals, 
 open "iMessage Wrapped.app"
 ```
 
-The first time, macOS wants you to allow it: System Settings > Privacy & Security > Full Disk Access > turn on iMessage Wrapped. The app shows the same steps and opens the list for you. To see it without your own texts, choose "Try it with made-up texts".
+The first time, macOS wants you to allow it: open System Settings > Privacy & Security > Full Disk Access, drag the app from Finder onto that list (or click + and pick it), and turn its switch on. The app shows the same steps and opens both windows for you. If you want it in Applications, move it there first. To see it without your own texts, choose "Try it with made-up texts".
 
 Needs macOS 13 or later and Xcode's command line tools. `build.sh` signs with a Developer ID if there is one, so the permission survives a rebuild. The app is not notarized, so another Mac will warn before opening it.
 

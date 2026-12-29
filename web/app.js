@@ -104,7 +104,7 @@ const SCREENS = {
     bubble("them", "i can't read your texts yet", "b", "--i:1"),
     bubble("them", "your Mac wants you to say it's OK", "b", "--i:4"),
     `<div class="b" style="--i:7;transform-origin:0 100%;font:600 23px/1.5 var(--round);background:var(--grey);border-radius:36px;padding:24px 34px;max-width:820px">
-      1. Open the Full Disk Access list.<br>2. Turn on <b>iMessage Wrapped</b>. If it isn't in the list, drag it in from Finder.<br>3. Choose Quit &amp; Reopen when your Mac asks.
+      1. Click <b>Open the list</b>, then <b>Show app in Finder</b>.<br>2. Drag iMessage Wrapped from the Finder window onto the list.<br>3. Turn its switch on. If your Mac asks, choose Quit &amp; Reopen.
       <div style="margin-top:8px;font-size:19px;opacity:.7">Everything stays on this Mac. This app never goes online and only reads.</div></div>`,
     `<div class="b" style="--i:10;align-self:flex-end;display:flex;gap:12px;transform-origin:100% 100%"><button type="button" class="choice" data-cmd="demo">Try it with made-up texts</button><button type="button" class="choice" data-cmd="reveal">Show app in Finder</button><button type="button" class="choice dark" data-cmd="settings">Open the list</button></div>`])),
   empty: () => screen(thread([bubble("them", "there are no texts on this Mac", "b", "--i:1"), bubble("them", "turn on Messages in iCloud, let it sync, then come back", "b", "--i:4"),
