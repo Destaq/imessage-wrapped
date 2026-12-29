@@ -2,20 +2,18 @@
 /* Every slide: colours, whether there is enough data for it, its markup, and what moves. */
 const SLIDES = [];
 const slide = s => SLIDES.push(s);
-const tipAttr = t => `data-tip="${esc(t)}"`;
+const tipAttr = t => state.shared ? "" : `data-tip="${esc(t)}"`;   // numbers inside a link are rounded, so they get no exact labels
 
 /* ---------- Opening thread ---------- */
 slide({
   id: "hello", bg: "#ffffff", fg: "#0c0d12",
   html: d => `
-    <div class="abs r" style="left:0;right:0;top:104px;--i:0">
+    ${state.shared ? "" : `<div class="abs r" style="left:0;right:0;top:104px;--i:0">
       <div class="years">${(state.years || [d.year]).slice(0, 8).map(y => `<button type="button" data-year="${y}" class="${y === d.year ? "on" : ""}">${y}</button>`).join("")}</div>
-    </div>
+    </div>`}
     <div class="abs b" style="left:44px;bottom:82px;--i:3;transform-origin:50% 100%"><div class="bob">${mascot("hello", 330)}</div></div>
     <div class="abs thread talk" style="left:352px;right:104px;bottom:96px;font-size:66px">
-      ${bubble("them", `hey ${state.hide ? "you" : esc(d.me)}`, "b", "--i:4")}
-      ${bubble("them", `remember ${d.year}?`, "b", "--i:9")}
-      ${bubble("them", "your phone does", "b", "--i:14")}
+      ${(state.shared ? [d.me ? `it's ${esc(d.me)}` : "hey, it's me", `this was my ${d.year}`, "wanna see?"] : [`hey ${state.hide ? "you" : esc(d.me)}`, `remember ${d.year}?`, "your phone does"]).map((t, i) => bubble("them", t, "b", `--i:${4 + i * 5}`)).join("")}
       <button type="button" class="bubble me b" data-go style="--i:20;font:inherit;line-height:1.14">show me${TAIL}</button>
     </div>`,
 });
@@ -87,7 +85,7 @@ slide({
   html: d => {
     const w = signature(d), a = w[0], size = [212, 138, 122, 96, 84, 74, 66, 58];
     return `
-    <div class="abs p r" style="left:80px;top:104px;width:900px;font-size:30px"><b>Words that give you away.</b><br><span class="quiet">You use these far more than the people who text you.</span></div>
+    <div class="abs p r" style="left:80px;top:104px;width:900px;font-size:30px"><b>Words that give you away.</b></div>
     <div class="abs h" style="left:76px;right:70px;top:196px;height:430px;display:flex;flex-wrap:wrap;align-content:center;align-items:baseline;gap:18px 44px">
       ${w.map((x, i) => `<span class="word r" style="font-size:${size[i] * Math.min(1, 10 / x.w.length)}px;color:${i === 0 ? "#fff" : "#0c0d12"};--i:${i + 2}">${esc(x.w)}<small>${n0(x.n)}</small></span>`).join("")}
     </div>
@@ -198,7 +196,7 @@ slide({
       return { i, D, left };
     });
     const shift = (1280 - (balls.at(-1).left + balls.at(-1).D) - 70) / 2;
-    const share = sum(five.map(t => t.total)) / Math.max(1, d.sent + d.received - sum(d.groups.map(g => g.total)));
+    const share = sum(five.map(t => t.total)) / Math.max(1, d.sent + d.received - (d.groupTotal ?? sum(d.groups.map(g => g.total))));
     return `
     <div class="abs h r" style="left:80px;top:100px;width:1100px">Your people.</div>
     <div class="abs p r" style="left:80px;top:196px;width:760px;--i:1">${five.length === 5 && share < 1 ? `These five got ${pct(share)} of your one-to-one texts.` : "The ones you kept coming back to."}</div>
@@ -226,7 +224,7 @@ slide({
     return `
     <div class="abs b" style="left:76px;top:150px;--i:1;transform-origin:20% 90%">
       <div class="bob" style="position:relative"><div class="face" style="--d:410px;--c:#fff;color:#ff4d8d">${esc(person(t.id).mono)}${person(t.id).photo ? `<img src="${person(t.id).photo}" alt="" style="inset:16px;width:378px;height:378px;border-radius:50%">` : ""}</div>
-        ${t.emoji ? `<div class="abs" style="right:-14px;bottom:2px;width:122px;height:122px;border-radius:50%;background:#0c0d12;box-shadow:0 0 0 9px #ff4d8d;display:grid;place-items:center;font-size:68px;line-height:1" ${tipAttr("The emoji you two use most")}>${t.emoji}</div>` : ""}</div></div>
+        ${t.emoji ? `<div class="abs" style="left:50%;bottom:-20px;transform:translateX(-50%);display:flex;align-items:center;gap:14px;height:92px;padding:0 30px 0 20px;border-radius:46px;background:#0c0d12;box-shadow:0 0 0 9px #ff4d8d;white-space:nowrap;font-size:21px;font-weight:800;line-height:1.2"><span style="font-size:54px;line-height:1">${t.emoji}</span>the emoji you<br>two send most</div>` : ""}</div></div>
     <div class="abs p r" style="left:${X}px;top:112px;font-size:28px;font-weight:800;--i:2">Number one</div>
     <div class="abs r" style="left:${X - 4}px;top:142px;width:660px;height:150px;display:flex;align-items:center;--i:3"><span class="h" id="nm">${p}</span></div>
     <div class="abs p r" style="left:${X}px;top:314px;width:680px;font-size:24px;--i:5"><b style="font-size:34px">${n0(t.total)} texts</b><br>${lines.slice(0, 3).join("<br>")}</div>
@@ -304,8 +302,7 @@ slide({
     <div class="abs r" style="left:80px;top:110px"><div class="h" style="font-size:60px">You text first</div><div class="h num" style="font-size:210px;line-height:1">${Math.round(me * 100)}%</div></div>
     <div class="abs r" style="right:80px;top:110px;text-align:right;color:#0c0d12;--i:2"><div class="h" style="font-size:60px">They do</div><div class="h num" style="font-size:210px;line-height:1">${100 - Math.round(me * 100)}%</div></div>
     <div class="abs" style="left:80px;top:420px;width:500px">${chase.length ? `<div class="p r" style="--i:6"><b>You reach out to</b></div>` : ""}${list(chase, true)}</div>
-    <div class="abs" style="right:80px;top:420px;width:500px;color:#0c0d12">${chased.length ? `<div class="p r" style="text-align:right;--i:6"><b>They reach out to you</b></div>` : ""}${list(chased, false)}</div>
-    <div class="abs p r" style="left:80px;bottom:40px;font-size:17px;opacity:.8;--i:14">First means after eight quiet hours.</div>`;
+    <div class="abs" style="right:80px;top:420px;width:500px;color:#0c0d12">${chased.length ? `<div class="p r" style="text-align:right;--i:6"><b>They reach out to you</b></div>` : ""}${list(chased, false)}</div>`;
   },
   start(el, d) { const m = d.iStart / (d.iStart + d.theyStart); $("#other", el).offsetWidth; $("#other", el).style.width = clamp((1 - m) * 100, 38, 62) + "%"; },
 });
@@ -385,6 +382,7 @@ slide({
 });
 
 /* ---------- Emoji pile ---------- */
+const pileSize = d => Math.min(120, sum(d.emoji.map(e => e.n)));
 slide({
   id: "emoji", bg: "#ffc4da", fg: "#0c0d12", when: d => d.emojiTotal >= 20,
   under: `<canvas class="full"></canvas>`,
@@ -392,17 +390,21 @@ slide({
     const a = d.emoji[0], t = d.theirEmoji[0];
     return `
     <div class="abs h r" style="left:80px;top:100px;width:900px">${n0(d.emojiTotal)} emoji</div>
-    <div class="abs p r" style="left:80px;top:198px;width:1100px;--i:1">You sent ${a.k} more than any other, ${n0(a.n)} times.${t && t.k !== a.k ? ` Your friends' favorite is ${t.k}.` : t ? ` It's your friends' favorite too.` : ""}</div>`;
+    <div class="abs p r" style="left:80px;top:198px;width:1100px;--i:1">${d.emojiKinds > 9 ? `${n0(d.emojiKinds)} different ones. ` : ""}You sent ${a.k} the most, ${n0(a.n)} times.${t && t.k !== a.k ? ` Your friends' favorite is ${t.k}.` : t ? ` It's your friends' favorite too.` : ""}</div>`;
   },
   start(el, d) {
+    // Apple draws 🫡 with one side cut off flat, which looks broken when it tumbles.
     const c = $("canvas", el), W = innerWidth, H = innerHeight, x = canvas2d(c, W, H), R = rng(d.emojiTotal), u = Math.min(W / 1280, H / 800);
-    const top = d.emoji.slice(0, 16), max = top[0].n, bodies = [], sprites = new Map();
-    top.forEach(e => { const n = Math.max(1, Math.round(15 * e.n / max)); for (let i = 0; i < n; i++) bodies.push({ e: e.k, r: (24 + 34 * Math.sqrt(e.n / max) + (i ? R() * 8 : 0)) * u }); });
-    bodies.unshift({ e: top[0].k, r: 118 * u });
-    const fill = Math.min(1, Math.sqrt(.33 * W * H / sum(bodies.map(b => Math.PI * b.r * b.r)))); bodies.forEach(b => b.r *= fill);
+    // Every emoji in the pile stands for the same number of sends, so the mix is the real mix: walk along all of them
+    // in order of use and take one at every even step. Rare ones share the last few places.
+    const top = d.emoji.filter(e => e.k !== "🫡"), N = pileSize(d), bodies = [], sprites = new Map(), picked = [];
+    for (let j = 0, k = 0, upTo = top[0]?.n || 0; j < N && top.length; j++) { while ((j + .5) / N * sum(top.map(e => e.n)) > upTo && k < top.length - 1) upTo += top[++k].n; picked.push(top[k].k); }
+    const size = Math.min(48 * u, Math.sqrt(.36 * W * H / Math.max(1, N) / Math.PI));
+    picked.map(e => [R(), e]).sort((a, b) => a[0] - b[0]).forEach(([, e]) => bodies.push({ e, r: size }));
     const q = 2 * Math.min(2, devicePixelRatio || 1);
-    const sprite = k => { if (!sprites.has(k)) { const s = document.createElement("canvas"); s.width = s.height = 140 * q; const g = s.getContext("2d"); g.scale(q, q); g.font = "112px 'Apple Color Emoji'"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(k, 70, 77); sprites.set(k, s); } return sprites.get(k); };
-    bodies.forEach((b, i) => { b.x = i ? b.r + R() * (W - 2 * b.r) : W * .8; b.y = -b.r - (i ? 60 + i * 26 * u : 0); b.px = b.x - (R() - .5) * 3; b.py = b.y; b.a = R() * 6 - 3; });
+    const sprite = k => { if (!sprites.has(k)) sprites.set(k, emojiSprite(k, q)); return sprites.get(k); };
+    new Set(picked).forEach(sprite);
+    bodies.forEach((b, i) => { b.x = b.r + R() * (W - 2 * b.r); b.y = -b.r - i * 17 * u; b.px = b.x - (R() - .5) * 3; b.py = b.y; b.a = R() * 6 - 3; });
     const mouse = { x: -999, y: -999 };
     el.addEventListener("pointermove", e => { mouse.x = e.clientX; mouse.y = e.clientY; });
     let calm = 0;
@@ -548,16 +550,17 @@ slide({
     const cap = s => `<div style="font-size:19px;font-weight:700;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${s}</div>`;
     return `
     <div class="abs" id="card" style="left:110px;top:88px;width:1060px;height:606px;background:#fff;border-radius:46px;color:#0c0d12">
-      ${B(34, 32, 560, 204, "#0a7cff", "#fff", "me", 1, `${cap(`${state.hide ? "My" : esc(d.me) + "'s"} ${d.year} in texts`)}<div class="h num" id="pn" style="font-size:134px;line-height:1.05">${n0(d.sent + d.received)}</div>`)}
+      ${B(34, 32, 560, 204, "#0a7cff", "#fff", "me", 1, `${cap(`${(state.hide && !state.shared) || !d.me ? "My" : esc(d.me) + "'s"} ${d.year} in texts`)}<div class="h num" id="pn" style="font-size:134px;line-height:1.05">${n0(d.sent + d.received)}</div>`)}
       ${B(34, 252, 270, 322, "#ffd426", "#0c0d12", "them", 2, `${cap("My people")}<div style="margin-top:9px">${t.map(x => `<div style="display:flex;align-items:center;gap:11px;margin-bottom:8px">${face(x.id, 40)}<span class="h pp" style="font-size:25px">${nm(x.id)}</span></div>`).join("")}</div>`)}
       ${B(326, 252, 268, 150, "#ff4d8d", "#fff", "me", 3, `${cap(streak.id !== undefined ? `Streak with ${nm(streak.id)}` : "Longest streak")}<div class="h" style="font-size:54px;margin-top:6px">${plural(streak.streak, "day")}</div>`)}
       ${B(326, 420, 268, 154, "#0b1130", "#fff", "me", 4, `${cap("Loudest at")}<div class="h" style="font-size:60px;margin-top:6px">${hourName(peak)}</div>`)}
       ${B(630, 32, 396, 346, look.bg, look.fg, "them", 5, `${cap("My texting type")}<div class="h pt" style="font-size:44px;margin-top:4px">${look.name}</div><div class="abs" style="left:22px;top:92px">${mascot(d.traits[0].id, 344)}</div>`, "overflow:visible;")}
       ${d.emoji.length >= 3 ? B(630, 396, 396, 178, "#ffc4da", "#0c0d12", "them", 6, `${cap("Most used")}<div style="font-size:66px;line-height:1.2;margin-top:12px;display:flex;justify-content:space-between">${d.emoji.slice(0, 4).map(e => `<span>${e.k}</span>`).join("")}</div>`)
         : B(630, 396, 396, 178, "#30d15b", "#0c0d12", "them", 6, `${cap("Words typed")}<div class="h num" style="font-size:72px;margin-top:10px">${n0(d.sentWords)}</div>`)}
+      <div class="abs" style="left:0;right:0;bottom:7px;text-align:center;font-size:15px;font-weight:700;color:#7a7f8c">messages.simonilincev.com</div>
     </div>
     <div class="abs noshot r" style="left:0;right:0;top:718px;display:flex;justify-content:center;gap:12px;--i:10">
-      <button type="button" class="choice" data-share>Share</button><button type="button" class="choice" data-save>Save image</button><button type="button" class="choice" data-again>Watch again</button>
+      ${native ? `<button type="button" class="choice" data-share>Share</button><button type="button" class="choice" data-save>Save image</button>` : `<a class="choice" href="/" target="_top">Make yours</a>`}<button type="button" class="choice" data-again>Watch again</button>
     </div>`;
   },
   start(el) { fit($("#pn", el), 500, 134); $$(".pp", el).forEach(x => fit(x, 166, 25)); fit($(".pt", el), 340, 44); },

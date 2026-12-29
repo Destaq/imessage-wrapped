@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>iMessage Wrapped: your year in texts</title>
+<meta name="description" content="A free Mac app that turns your Messages into a story. Open source, and your texts never leave your Mac.">
+<link rel="canonical" href="https://messages.simonilincev.com/">
+<meta property="og:site_name" content="iMessage Wrapped">
+<meta property="og:title" content="Your year in texts">
+<meta property="og:description" content="A free Mac app. Your texts never leave your Mac.">
+<!--SHARED-META-->
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<header class="hero wrap">
+  <div class="line them"><div class="say">hey</div></div>
+  <h1 class="big">your year<br>in texts</h1>
+  <div class="under">
+    <div id="hello" aria-hidden="true"></div>
+    <div>
+      <p class="lede">Who you text, when you text, and the words you wear out.</p>
+      <p class="go"><a class="btn" data-get href="https://github.com/Destaq/imessage-wrapped/releases/latest/download/iMessage-Wrapped.dmg">Download for Mac</a>
+        <a class="btn soft" href="https://github.com/Destaq/imessage-wrapped">See the code</a></p>
+      <p class="fine" data-fine>Free. macOS 13 or later.</p>
+    </div>
+  </div>
+</header>
+
+<section class="show wrap">
+  <iframe src="play/index.html?auto" title="The app, playing a year of made-up texts" loading="lazy"></iframe>
+</section>
+
+<section class="trust">
+  <div class="wrap">
+    <h2>Your texts never leave your Mac.</h2>
+    <div class="thread">
+      <h3 class="me">so you can't read them?</h3>
+      <p class="them">no. macOS blocks the app from the internet.</p>
+      <h3 class="me">prove it</h3>
+      <div class="them wide">
+        <p>paste this into Terminal. it lists everything the app is allowed to do, and network isn't there.</p>
+        <p class="code"><code id="cmd">codesign -d --entitlements - "/Applications/iMessage Wrapped.app"</code><button type="button" id="copy">Copy</button></p>
+      </div>
+      <h3 class="me">where's the code?</h3>
+      <p class="them"><a href="https://github.com/Destaq/imessage-wrapped">all on GitHub</a>, and so is the download.</p>
+      <h3 class="me">why does it want Full Disk Access?</h3>
+      <p class="them">it's the only way a Mac lets an app open Messages. switch it off again after.</p>
+      <h3 class="me">what do people see if i share mine?</h3>
+      <p class="them">your first name, your numbers and your emoji. never a message or a photo.</p>
+      <h3 class="me">does it work on iPhone?</h3>
+      <p class="them">you need a Mac to make one. anyone can watch it on their phone.</p>
+    </div>
+  </div>
+</section>
+
+<section class="types">
+  <div class="wrap">
+    <h2>Which texter are you?</h2>
+    <ul id="types"></ul>
+  </div>
+</section>
+
+<section class="stills" aria-label="Some of the slides">
+  <div class="reel">
+    <img src="img/days.webp" alt="A map of every day of the year, darker for more texts" width="1280" height="800" loading="lazy">
+    <img src="img/people.webp" alt="The five people you text most" width="1280" height="800" loading="lazy">
+    <img src="img/dial.webp" alt="A clock showing which hours you text" width="1280" height="800" loading="lazy">
+    <img src="img/emoji.webp" alt="A pile of the emoji you sent" width="1280" height="800" loading="lazy">
+    <img src="img/heat.webp" alt="A heatmap of every hour of the week" width="1280" height="800" loading="lazy">
+    <img src="img/reply.webp" alt="How fast you and your friends reply" width="1280" height="800" loading="lazy">
+    <img src="img/words.webp" alt="The words you use far more than your friends do" width="1280" height="800" loading="lazy">
+  </div>
+</section>
+
+<p class="go last wrap"><a class="btn" data-get href="https://github.com/Destaq/imessage-wrapped/releases/latest/download/iMessage-Wrapped.dmg">Download for Mac</a></p>
+
+<footer class="wrap">
+  <span>Made by <a href="https://simonilincev.com">Simon Ilincev</a></span>
+  <span><a href="https://github.com/Destaq/imessage-wrapped">Source on GitHub</a></span>
+  <span>Not affiliated with Apple. iMessage is Apple's trademark.</span>
+</footer>
+<script src="play/kit.js"></script>
+<script src="site.js"></script>
+</body>
+</html>

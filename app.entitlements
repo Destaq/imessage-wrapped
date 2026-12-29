@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Everything this app may do. macOS enforces the list: with no com.apple.security.network entry, it cannot go online. -->
+<plist version="1.0"><dict>
+	<key>com.apple.security.app-sandbox</key><true/>
+	<!-- Look at, and never change, your messages and contacts. -->
+	<key>com.apple.security.temporary-exception.files.home-relative-path.read-only</key>
+	<array>
+		<string>/Library/Messages/</string>
+		<string>/Library/Application Support/AddressBook/</string>
+	</array>
+	<!-- Save a picture where you tell it to. -->
+	<key>com.apple.security.files.user-selected.read-write</key><true/>
+</dict></plist>

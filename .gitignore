@@ -9,3 +9,6 @@ build.noindex/
 *.abcddb
 stats*.json
 diagnostics*.json
+site/public/
+.wrangler/
+dist.noindex/

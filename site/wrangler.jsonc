@@ -1,0 +1,9 @@
+{
+  // The website is plain files, with no server code. Deploy: ./build.sh && npx wrangler deploy
+  "name": "imessage-wrapped",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "messages.simonilincev.com", "custom_domain": true }],
+  "assets": { "directory": "./public", "html_handling": "auto-trailing-slash", "not_found_handling": "none" }
+}

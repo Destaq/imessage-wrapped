@@ -1,61 +1,83 @@
-# iMessage Wrapped
+<p align="center">
+  <a href="https://messages.simonilincev.com"><img src="site/media/icon-180.png" width="96" alt="iMessage Wrapped's website"></a>
+</p>
 
-A Mac app that turns a year of Messages into a story you click through: totals, a map of every day, an hour-by-hour heatmap, your people, who texts first, reply times, group chats, reactions, emoji, laughs, your words and your texting type. The last slide is a card you can save or share.
+<h1 align="center">iMessage Wrapped</h1>
 
-## Run it
+<p align="center"><strong>Your year in texts.</strong></p>
+
+<p align="center">
+  <a href="https://github.com/Destaq/imessage-wrapped/releases/latest/download/iMessage-Wrapped.dmg"><b>Download for Mac</b></a> ·
+  <a href="https://messages.simonilincev.com">Website</a>
+</p>
+
+<p align="center"><sub>Free and open source, for macOS 13 or later</sub></p>
+
+<img src="site/img/hello.webp" alt="A chat: hey Simon, remember 2026? your phone does. The reply says show me.">
+
+| | |
+| --- | --- |
+| <img src="site/img/days.webp" alt="A dot for every day of the year, darker for more texts"> | <img src="site/img/dial.webp" alt="A clock showing which hours you text"> |
+| <img src="site/img/people.webp" alt="The five people you text most"> | <img src="site/img/heat.webp" alt="A heatmap of every hour of the week"> |
+| <img src="site/img/emoji.webp" alt="A pile of the emoji you sent"> | <img src="site/img/type.webp" alt="Your texting type: the Night Owl"> |
+
+The people and texts in these pictures are made up.
+
+## Your texts stay on your Mac
+
+macOS blocks the app from the internet. Check the copy you downloaded:
+
+```bash
+codesign -d --entitlements - "/Applications/iMessage Wrapped.app"
+```
+
+That prints everything the app may do, and macOS enforces the list. Going online would need `com.apple.security.network.client`, which isn't there. The same list is in [`app.entitlements`](app.entitlements).
+
+- Of your own files, the app can open Messages and Contacts, and it can't change either.
+- It needs Full Disk Access because macOS has no smaller permission for Messages. You can switch it off when you're done.
+- If Messages is busy, the app reads a temporary copy and deletes it. Otherwise it only saves the pictures you ask it to. A picture you share also sits in the app's temporary folder until macOS clears it.
+- A story link holds your first name, your numbers and your top emoji. Friends' names and your signature words are added only if you tick them. Messages, photos and group names are never in it. All of it comes after the `#`, a part browsers don't send to the website. Anyone who has the link can read what's in it.
+
+## Build it yourself
+
+You need Xcode's command line tools.
 
 ```bash
 ./build.sh
-open "iMessage Wrapped.app"
 ```
 
-The first time, macOS wants you to allow it: open System Settings > Privacy & Security > Full Disk Access, drag the app from Finder onto that list (or click + and pick it), and turn its switch on. The app shows the same steps and opens both windows for you. If you want it in Applications, move it there first. To see it without your own texts, choose "Try it with made-up texts".
+The app appears next to the script. Move it to Applications before you open it, so that the permission sticks.
 
-Needs macOS 13 or later and Xcode's command line tools. `build.sh` signs with a Developer ID if there is one, so the permission survives a rebuild. The app is not notarized, so another Mac will warn before opening it.
+## How it counts
 
-Keys: arrows or click to move, `H` hides names.
-
-## Privacy
-
-- It opens `~/Library/Messages/chat.db` and your Contacts database read-only. If Messages has the file busy, it reads a private temporary copy and deletes it.
-- Nothing is sent anywhere. The page inside the app may only load its own files.
-- It writes one file, `~/Library/Logs/iMessage Wrapped/diagnostics.json`: counts of what it could and couldn't read, without names or text. Saved images go only where you choose. Sharing one leaves a copy in the Mac's temporary folder, which macOS clears by itself.
-
-## What counts
-
-- A text belongs to the year on your Mac's clock when it was sent.
-- Reactions, group renames and people joining or leaving are not texts. If someone changes a reaction, the last one counts.
-- One person with a number and an email is one person. Two people with the same first name stay apart.
-- Short codes, businesses and strangers you never answered are left out of the totals and shown as "robots".
-- "Texting first" means after eight quiet hours.
-- Only texts on this Mac are counted. If a year looks thin, turn on Messages in iCloud and let it finish.
+- Reactions, renamed groups and people joining or leaving are not texts.
+- Someone's number and email count as one person.
+- Short codes, businesses and strangers you never answered are left out, and turn up as "robots".
+- Texting first means after eight quiet hours.
+- Your texting type is the habit furthest from a typical texter's. What's typical is my estimate, in [`Stats.swift`](Sources/Stats.swift).
+- Only texts on your Mac count. If a year looks thin, turn on Messages in iCloud and let it catch up.
 
 ## Code
 
 | Path | What it does |
 | --- | --- |
 | `Sources/DB.swift`, `Contacts.swift`, `Library.swift` | Read the databases, including text stored only in `attributedBody` |
-| `Sources/Stats.swift` | Everything shown, as one JSON object per year |
-| `Sources/App.swift` | Window, permission, saving and sharing |
-| `web/` | The story. Open `web/index.html` in a browser to see it with made-up data |
-| `tools/` | Makes the icon, and the accented letters added to the display font |
+| `Sources/Stats.swift` | Works out everything shown, as one JSON object per year |
+| `Sources/App.swift` | The window, the permission, saving and sharing |
+| `web/` | The slides, and the story links in `link.js`. Open `web/index.html` in a browser to see them |
+| `site/` | The website |
+| `tests/` | Invented messages, and the checks that run on them |
 
-Print the numbers without the window: `"iMessage Wrapped.app/Contents/MacOS/iMessage Wrapped" --json 2026` (the terminal then needs Full Disk Access).
+The slides run in WebKit's older `WebView`, because the newer `WKWebView` won't start in an app that has no network permission.
 
 ## Tests
 
-All test data is invented by `tests/make_fixture.py`.
-
 ```bash
-APP="iMessage Wrapped.app/Contents/MacOS/iMessage Wrapped"
-python3 tests/make_fixture.py /tmp/fx
-"$APP" --db /tmp/fx/chat.db --contacts /tmp/fx/AddressBook --name Simon --json 2026 > /tmp/fx/stats.json
-python3 tests/check.py /tmp/fx/stats.json /tmp/fx/truth.json   # numbers against the known answer
-node tests/edge.cjs                                            # every slide with awkward data and window sizes
-node tests/flow.cjs /tmp/fx                                    # clicking and typing through the story
-"$APP" --db /tmp/fx/chat.db --contacts /tmp/fx/AddressBook --selftest /tmp/fx   # the real app draws every slide, unseen
+tests/run.sh
 ```
 
-The two `node` tests need `playwright-core` and its WebKit. Set `PLAYWRIGHT` and `WEBKIT` if they are not where Node looks.
+It makes a year of invented messages, then checks the numbers against known answers, every slide with awkward data and window sizes, clicking and sharing, damaged story links, and how the app itself draws. The page tests need `playwright-core` and its WebKit. Set `PLAYWRIGHT` and `WEBKIT` if Node can't find them.
 
-The display font is Bagel Fat One (SIL Open Font License, see `web/fonts/OFL.txt`).
+## License
+
+[MIT](LICENSE). The display font is Bagel Fat One, under the [SIL Open Font License](web/fonts/OFL.txt). iMessage is Apple's trademark, and Apple has nothing to do with this app.

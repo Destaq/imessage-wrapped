@@ -1,0 +1,21 @@
+"use strict";
+/* Landing page: draws the characters and swaps the download button on phones. No tracking, nothing stored. */
+$("#hello").innerHTML = mascot("hello", 300);
+$("#types").innerHTML = Object.keys(LOOKS).filter(id => id !== "hello").map(id => `<li>${mascot(id, 200)}<b>${LOOKS[id].name.slice(4)}</b></li>`).join("");
+
+const copied = (b, text, done) => navigator.clipboard.writeText(text).then(() => { const was = b.textContent; b.textContent = done; setTimeout(() => b.textContent = was, 1800); }, () => {});
+$("#copy").addEventListener("click", e => copied(e.target, $("#cmd").textContent, "Copied"));
+
+// iPads call themselves Macs, but Macs have no touch screen.
+const phone = /iPhone|iPad|Android/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+if (phone) {
+  $("[data-fine]").textContent = "It's a Mac app.";
+  for (const a of $$("[data-get]")) {
+    a.textContent = "Send it to my Mac"; a.href = "/";
+    a.addEventListener("click", e => {
+      e.preventDefault();
+      if (navigator.share) navigator.share({ url: "https://messages.simonilincev.com/" }).catch(() => {});
+      else copied(a, "https://messages.simonilincev.com/", "Link copied");
+    });
+  }
+}

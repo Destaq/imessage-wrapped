@@ -7,7 +7,8 @@ func option(_ name: String) -> String? {
 }
 
 enum Paths {
-    static let home = FileManager.default.homeDirectoryForCurrentUser.path
+    // In the sandbox the usual calls return the app's own container, so ask the system for the real home folder.
+    static let home = getpwuid(getuid()).map { String(cString: $0.pointee.pw_dir) } ?? NSHomeDirectory()
     static let messages = option("--db") ?? home + "/Library/Messages/chat.db"
     static let contacts = option("--contacts") ?? home + "/Library/Application Support/AddressBook"
 }

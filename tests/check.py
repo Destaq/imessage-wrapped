@@ -14,7 +14,6 @@ same("last year", s["previous"], 901)
 same("days", {(date(2026,1,1)+timedelta(i)).isoformat(): n for i, n in enumerate(s["days"]) if n} == t["days"], True)
 same("hours", s["hours"], t["hours"])
 same("week grid", sum(map(sum, s["week"])), t["sent"] + t["received"])
-same("services", sum(map(sum, s["service"])), t["sent"] + t["received"])
 people = {s["people"][str(p["id"])]["name"]: p["total"] for p in s["top"]}
 for name, n in t["person"].items(): same("with " + name, people.get(name), n)
 same("people", len(people), len(t["person"]))

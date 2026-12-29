@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src file:; style-src file: 'unsafe-inline'; font-src file:; img-src file: data:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file: 'unsafe-inline'; font-src 'self' file:; img-src 'self' file: data:">
 <title>iMessage Wrapped</title>
 <meta name="viewport" content="width=device-width">
 <link rel="stylesheet" href="style.css">
@@ -21,8 +21,20 @@
 <button id="prev" class="turn" type="button" aria-label="Back" hidden><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
 <button id="next" class="turn" type="button" aria-label="Next" hidden><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
 <div id="tip" role="status"></div>
+<div id="sheet" hidden>
+  <div role="dialog" aria-label="Share">
+    <h2>Share this slide</h2>
+    <div class="row"><button type="button" class="choice" data-pic="share">Share picture</button><button type="button" class="choice" data-pic="save">Save picture</button></div>
+    <h2>Share your whole story</h2>
+    <p>Anyone with the link can watch it. No messages or photos.</p>
+    <label><input type="checkbox" id="withNames"> Include friends' first names</label>
+    <label><input type="checkbox" id="withWords"> Include my signature words</label>
+    <div class="row"><button type="button" class="choice blue" data-link="copy">Copy link</button><button type="button" class="choice" data-link="share">Send link</button><button type="button" class="choice" data-close style="margin-left:auto">Close</button></div>
+  </div>
+</div>
 <script src="kit.js"></script>
 <script src="slides.js"></script>
+<script src="link.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

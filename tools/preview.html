@@ -1,0 +1,50 @@
+<!doctype html><meta charset="utf-8">
+<!-- The link preview: render(t) draws the moment t (in seconds). tools/make_pictures.cjs photographs it frame by frame. -->
+<link rel="stylesheet" href="../web/style.css">
+<style>
+body { width: 1200px; height: 630px; position: relative; } .sc { position: absolute; inset: 0; overflow: hidden; }
+.sc > * , .at { position: absolute; } .fat { font-family: var(--fat); font-weight: 400; letter-spacing: -.012em; line-height: .95; white-space: nowrap; }
+.dots { width: 150px; height: 88px; border-radius: 44px; display: flex; gap: 13px; align-items: center; justify-content: center; } .dots i { width: 19px; height: 19px; border-radius: 50%; }
+canvas { left: 0; top: 0; width: 1200px; height: 630px; } .blink { animation: none; }
+</style>
+<body>
+<div class="sc" id="A" style="background:#fff"><div id="m" style="left:44px;bottom:34px;transform-origin:50% 100%"></div>
+  <div id="a1" class="bubble them" style="left:392px;top:74px;font:400 76px/1.14 var(--fat)">hey</div><div id="a2" class="bubble them" style="left:392px;top:216px;font:400 76px/1.14 var(--fat)">remember 2026?</div><div id="a3" class="bubble me" style="right:70px;top:420px;font:400 76px/1.14 var(--fat)">show me</div></div>
+<div class="sc" id="B" style="background:#0a7cff;color:#fff"><div class="fat" id="n" style="left:64px;top:26px;font-size:330px;line-height:1"></div><div class="fat" style="left:74px;top:386px;font-size:70px">texts in one year</div></div>
+<div class="sc" id="C" style="background:#fff;color:#0c0d12"><div class="fat" style="left:70px;top:62px;font-size:104px">you peak at 10 PM</div><div id="cells" class="at" style="left:70px;top:212px"></div></div>
+<div class="sc" id="D" style="background:#ffc4da"><canvas id="pile" width="2400" height="1260"></canvas></div>
+<div class="sc" id="E" style="background:#d3ebff"><div id="e1" class="bubble me fat" style="left:62px;top:44px;font-size:160px;line-height:1.02;--r:.42em;padding:.13em .34em .2em">your year<br>in texts</div><div id="row"></div></div>
+<div class="dots" id="dots" style="position:absolute"><i></i><i></i><i></i></div>
+<script src="../web/kit.js"></script><script src="../web/demo.js"></script>
+<script>
+const LEN = 9.6, D = window.DEMO, back = x => { x = clamp(x, 0, 1); return 1 + 2.4 * (x - 1) ** 3 + 1.4 * (x - 1) ** 2; }, io = x => { x = clamp(x, 0, 1); return x < .5 ? 4 * x ** 3 : 1 - (-2 * x + 2) ** 3 / 2; }, out = x => 1 - (1 - clamp(x, 0, 1)) ** 4;
+const $i = id => document.getElementById(id), pop = (el, t, at, len = .42) => { const k = t < at ? 0 : back((t - at) / len); el.style.transform = `scale(${k})`; el.style.opacity = k ? 1 : 0; };
+$i("m").innerHTML = mascot("hello", 330); $$(".bubble").forEach(b => b.insertAdjacentHTML("beforeend", TAIL)); $i("e1").style.color = "#fff";
+const max = Math.max(...D.week.flat());
+$i("cells").innerHTML = D.week.map((r, y) => r.map((v, x) => `<i class="at" data-x="${x}" data-y="${y}" style="left:${x * 44.4}px;top:${y * 52}px;width:39px;height:46px;border-radius:13px;background:${v === max ? "#ff4d8d" : ramp(["#dcefff", "#8cc5ff", "#0a7cff", "#0036a8"], Math.sqrt(v / max))}"></i>`).join("")).join("");
+$i("row").innerHTML = ["lark", "poet", "ghost", "ringleader", "loyalist", "novelist", "sprinter"].map((id, i) => `<div class="at who" style="left:${50 + i * 160}px;top:452px;transform-origin:50% 100%">${mascot(id, 146)}</div>`).join("") + `<div class="at who" style="left:850px;top:52px;transform-origin:50% 100%">${mascot("owl", 316)}</div>`;
+/* The falling emoji are worked out once, so every frame can be drawn on its own. */
+const R = rng(7), kinds = ["😭", "💀", "❤️", "🫠", "🥹", "✨", "🙏", "😂", "🔥", "👀", "🍀", "🍕"], bodies = [...Array(95)].map((_, i) => { const r = 44; const x = r + R() * (1200 - 2 * r); return { e: kinds[i < 12 ? i : Math.floor(12 * R() ** 1.7)], r, x, y: -60 - i * 15, px: x - (R() - .5) * 4, py: -60 - i * 15 - 6, a: R() * 6 - 3 }; }), film = [];
+for (let f = 0; f < 120; f++) { for (let s = 0; s < 4; s++) { for (const b of bodies) { const vx = (b.x - b.px) * .99, vy = (b.y - b.py) * .99; b.px = b.x; b.py = b.y; b.x += vx; b.y += vy + .3; b.a += vx / b.r; }
+  for (let k = 0; k < 6; k++) { for (let i = 0; i < 95; i++) for (let j = i + 1; j < 95; j++) { const a = bodies[i], b = bodies[j], dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy), m = 84; if (L < m && L) { const o = (m - L) / L * .45; a.x -= dx * o; a.y -= dy * o; b.x += dx * o; b.y += dy * o; } } for (const b of bodies) { b.x = clamp(b.x, b.r, 1200 - b.r); if (b.y > 630 - b.r) { b.y = 630 - b.r; b.px += (b.x - b.px) * .1; } } } } film.push(bodies.map(b => [b.x, b.y, b.a])); }
+const sprites = new Map(kinds.map(k => [k, emojiSprite(k, 2)])), X = $i("pile").getContext("2d");
+/* Each scene arrives as a typing bubble that swells to fill the picture. */
+const CUTS = [["B", 2.35, "me", 0, "#0a7cff"], ["C", 4.25, "them", 1, "#fff", "#0c0d12"], ["D", 5.95, "me", 1, "#ffc4da", "#0c0d12"], ["E", 7.55, "them", 1, "#d3ebff", "#0c0d12"]];
+function render(t) {
+  pop($i("m"), t, .02); pop($i("a1"), t, .3); pop($i("a2"), t, .95); pop($i("a3"), t, 1.65);
+  $i("dots").style.opacity = 0;
+  for (const [id, at, side, types, bg, fg] of CUTS) {
+    const el = $i(id), k = io((t - at) / .52), r = types ? (side === "me" ? [990, 486, 150, 88] : [60, 486, 150, 88]) : [715, 420, 415, 127];
+    el.style.visibility = t < at ? "hidden" : "visible";
+    el.style.clipPath = k >= 1 ? "none" : `inset(${r[1] * (1 - k)}px ${(1200 - r[0] - r[2]) * (1 - k)}px ${(630 - r[1] - r[3]) * (1 - k)}px ${r[0] * (1 - k)}px round ${44 + 100 * Math.sin(k * Math.PI)}px)`;
+    if (types && t > at - .5 && t < at + .16) { const d = $i("dots"); Object.assign(d.style, { left: r[0] + "px", top: r[1] + "px", background: bg, opacity: t > at ? 1 - (t - at) / .16 : 1, transform: `scale(${back((t - at + .5) / .24)})` }); $$("i", d).forEach((x, i) => { x.style.background = fg; const w = Math.sin((t - at) * 11 - i * .9); x.style.opacity = .4 + .5 * Math.max(0, w); x.style.transform = `translateY(${-7 * Math.max(0, w)}px)`; }); }
+  }
+  $i("n").textContent = n0((D.sent + D.received) * out((t - 2.55) / 1.15));
+  $$("i", $i("cells")).forEach(c => { const k = back((t - 4.5 - c.dataset.x * .024 - c.dataset.y * .02) / .34); c.style.transform = `scale(${t < 4.5 + c.dataset.x * .024 + c.dataset.y * .02 ? 0 : k})`; });
+  const f = film[clamp(Math.floor((t - 6) * 60), 0, 119)]; X.clearRect(0, 0, 2400, 1260);
+  if (t > 5.9 && t < 8.2) f.forEach(([x, y, a], i) => { X.save(); X.scale(2, 2); X.translate(x, y); X.rotate(a); X.drawImage(sprites.get(bodies[i].e), -54, -54, 108, 108); X.restore(); });
+  pop($i("e1"), t, 7.85, .5); $$(".who").forEach((w, i) => pop(w, t, 8.15 + (i % 8) * .055));
+  $i("e1").style.transformOrigin = "100% 100%";
+}
+render(LEN);
+</script>

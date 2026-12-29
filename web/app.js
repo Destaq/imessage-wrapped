@@ -1,7 +1,6 @@
 "use strict";
 /* Moves between slides, talks to the Mac app, and handles sharing. */
-const native = window.webkit?.messageHandlers?.app;
-const tell = (cmd, more = {}) => native?.postMessage({ cmd, ...more });
+const tell = (cmd, more = {}) => native && tellApp(JSON.stringify({ cmd, ...more }));
 const layers = $("#layers"), typing = $("#typing"), wait = ms => new Promise(r => setTimeout(r, still ? 0 : ms));
 let deck = [], at = -1, busy = null, current = null;
 
@@ -28,6 +27,7 @@ function furniture(s) {
   for (const x of [$("#next"), $("#tools")]) for (const [k, v] of [["--chrome", "#0c0d12"], ["--chromebg", "#e9e9eb"]]) s.id === "first" ? x.style.setProperty(k, v) : x.style.removeProperty(k);
   $("#tools").style.color = "var(--chrome)";
   $("#tools").style.visibility = s.id === "hello" ? "hidden" : "";
+  closeShare();
   $("#progress").innerHTML = deck.map((x, i) => `<button type="button" aria-label="Slide ${i + 1}" ${i === at ? 'aria-current="true"' : ""} class="${i === at ? "now" : i < at ? "done" : ""}" data-i="${i}"></button>`).join("");
 }
 
@@ -105,10 +105,12 @@ const SCREENS = {
     bubble("them", "your Mac wants you to say it's OK", "b", "--i:4"),
     `<div class="b" style="--i:7;transform-origin:0 100%;font:600 23px/1.5 var(--round);background:var(--grey);border-radius:36px;padding:24px 34px;max-width:820px">
       1. Click <b>Open the list</b>, then <b>Show app in Finder</b>.<br>2. Drag iMessage Wrapped from the Finder window onto the list.<br>3. Turn its switch on. If your Mac asks, choose Quit &amp; Reopen.
-      <div style="margin-top:8px;font-size:19px;opacity:.7">Everything stays on this Mac. This app never goes online and only reads.</div></div>`,
+      <div style="margin-top:8px;font-size:19px;opacity:.7">macOS blocks this app from the internet, and it can only read, never change anything.</div></div>`,
     `<div class="b" style="--i:10;align-self:flex-end;display:flex;gap:12px;transform-origin:100% 100%"><button type="button" class="choice" data-cmd="demo">Try it with made-up texts</button><button type="button" class="choice" data-cmd="reveal">Show app in Finder</button><button type="button" class="choice dark" data-cmd="settings">Open the list</button></div>`])),
   empty: () => screen(thread([bubble("them", "there are no texts on this Mac", "b", "--i:1"), bubble("them", "turn on Messages in iCloud, let it sync, then come back", "b", "--i:4"),
     `<button type="button" class="choice b" style="--i:7;align-self:flex-end" data-cmd="demo">Try it with made-up texts</button>`])),
+  move: () => screen(thread([bubble("them", "one thing first", "b", "--i:1"), bubble("them", "drag me into your Applications folder, then open me from there", "b", "--i:4"),
+    `<button type="button" class="choice b dark" style="--i:8;align-self:flex-end" data-cmd="apps">Open Applications</button>`])),
   error: m => screen(thread([bubble("them", "something went wrong", "b", "--i:1"), m ? `<div class="b" style="--i:4;font:600 21px/1.5 var(--round);background:var(--grey);border-radius:30px;padding:18px 28px;max-width:820px">${esc(m)}</div>` : "",
     `<button type="button" class="choice b dark" style="--i:7;align-self:flex-end" data-cmd="retry">Try again</button>`])),
 };
@@ -122,7 +124,10 @@ addEventListener("pointermove", e => {
   tip.style.transform = `translate(${clamp(e.clientX - tip.offsetWidth / 2, 8, innerWidth - tip.offsetWidth - 8)}px, ${e.clientY > 70 ? e.clientY - 48 : e.clientY + 26}px)`;
 });
 document.addEventListener("click", e => {
+  if (e.target.closest("a, #sheet label")) return;
+  if (e.target.id === "sheet") return closeShare();
   const b = e.target.closest("button");
+  if (!b && e.target.closest("#sheet")) return;
   if (!b) { if (at > 0 && !e.target.closest("[data-tip]")) go(at + (e.clientX < innerWidth * .3 ? -1 : 1)); return; }
   b.blur();
   if (b.dataset.i !== undefined) go(+b.dataset.i);
@@ -133,11 +138,15 @@ document.addEventListener("click", e => {
   else if ("again" in b.dataset) go(0, true);
   else if (b.id === "hide") hideNames();
   else if (b.id === "save" || "save" in b.dataset) shoot("save");
-  else if (b.id === "share" || "share" in b.dataset) shoot("share");
+  else if (b.id === "share" || "share" in b.dataset) openShare();
+  else if (b.dataset.pic) { closeShare(); shoot(b.dataset.pic); }
+  else if (b.dataset.link) sendLink(b, b.dataset.link);
+  else if ("close" in b.dataset) closeShare();
 });
 addEventListener("keydown", e => {
   if (at < 0 || e.metaKey || e.ctrlKey || e.altKey) return;
   const k = e.key;
+  if (!$("#sheet").hidden) { if (k === "Escape") closeShare(); return; }
   if ((k === " " || k === "Enter") && e.target.closest("button")) return;
   if (["ArrowRight", "ArrowDown", " ", "Enter"].includes(k)) go(at + 1);
   else if (["ArrowLeft", "ArrowUp", "Backspace"].includes(k)) go(at - 1);
@@ -147,7 +156,22 @@ addEventListener("keydown", e => {
   e.preventDefault();
 });
 function hideNames() {
-  state.hide = !state.hide; $("#hide").setAttribute("aria-pressed", state.hide); $("#hide").textContent = state.hide ? "Show names" : "Hide names"; redraw();
+  state.hide = !state.hide;
+  const h = $("#hide"); if (h) { h.setAttribute("aria-pressed", state.hide); h.textContent = state.hide ? "Show names" : "Hide names"; }
+  redraw();
+}
+/* ---------- Sharing ---------- */
+function openShare() {
+  if (at < 0) return;
+  $("#withNames").checked = $("#withWords").checked = false;
+  $("#withWords").parentElement.hidden = signature(state.data).length < 3;
+  $("#sheet").hidden = false;
+}
+function closeShare() { $("#sheet").hidden = true; }
+function sendLink(b, how) {
+  const url = storyLink({ names: $("#withNames").checked, words: $("#withWords").checked });
+  if (native) tell("link", { how, url }); else navigator.clipboard?.writeText(url).catch(() => {});
+  if (how === "copy") { b.textContent = "Copied"; setTimeout(() => b.textContent = "Copy link", 1600); }
 }
 async function shoot(how) {
   if (at < 0) return;
@@ -165,5 +189,21 @@ window.app = {
   show: (name, more) => SCREENS[name](more),
   shot: () => document.body.classList.remove("shooting"),
 };
+if (!native) $("#tools").innerHTML = `<a href="/" target="_top">Make yours</a>`;
 if (native) { SCREENS.loading(); tell("ready"); }
-else { const s = document.createElement("script"); s.src = "demo.js"; s.onload = () => { const q = new URLSearchParams(location.search).get("screen"); q ? SCREENS[q]() : app.play(window.DEMO, [2026, 2025]); }; document.body.append(s); }
+else if (document.documentElement.dataset.mode !== "shared") {
+  const s = document.createElement("script"), q = new URLSearchParams(location.search);
+  s.src = "demo.js";
+  s.onload = () => {
+    if (q.get("screen")) return SCREENS[q.get("screen")]();
+    app.play(window.DEMO, [2026, 2025]);
+    if (q.has("auto") && !still) autoplay();
+  };
+  document.body.append(s);
+}
+/* On the website the demo plays by itself until somebody touches it. */
+function autoplay() {
+  $("#tools").innerHTML = "";
+  const id = setInterval(() => { if (!document.hidden) at >= deck.length - 1 ? go(0, true) : go(at + 1); }, 4300);
+  for (const e of ["pointerdown", "keydown"]) addEventListener(e, () => clearInterval(id), { once: true, capture: true });
+}

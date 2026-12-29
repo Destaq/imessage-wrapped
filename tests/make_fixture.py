@@ -92,10 +92,14 @@ LINES = {
  "mom": ["Call me when you can", "Did you eat?", "Love you ❤️", "Your cousin says hi", "Take a jacket please", "Thank you 😊", "What time is your flight?", "Look at the dog 🐶", "So proud of you"],
  "loud": ["STOP IT RIGHT NOW", "HAHAHAHA", "no way!!!", "I AM SCREAMING", "🔥🔥🔥", "you have to see this", "when are you free??", "lmaooo", "iconic", "😂😂"],
 }
-MINE = ["honestly yeah", "haha", "haha ok", "on my way", "leaving now", "wait really?", "hahaha", "that's amazing!!", "allegedly", "ok ok ok", "sorry just saw this", "dumplings?", "honestly no idea", "lol", "love you ❤️", "10 min", "where are you", "sounds good", "deal", "😭😭", "🫠", "absolutely not", "okay this is unreal", "i'm downstairs", "thank you!!", "tomorrow works", "can you send me the photos from saturday", "haha allegedly", "honestly the best day", "💀", "hmm", "yes please 🙏", "did you see that", "call you after dinner?", "unreal", "🫡", "✨", "LETS GO",
+MINE = ["honestly yeah", "haha", "haha ok", "on my way", "leaving now", "wait really?", "hahaha", "that's amazing!!", "allegedly", "ok ok ok", "sorry just saw this", "dumplings?", "honestly no idea", "lol", "love you ❤️", "10 min", "where are you", "sounds good", "deal", "😭😭", "🫠", "absolutely not", "okay this is unreal", "i'm downstairs", "thank you!!", "tomorrow works", "can you send me the photos from saturday", "haha allegedly", "honestly the best day", "💀", "hmm", "yes please 🙏", "did you see that", "call you after dinner?", "unreal", "🥹", "✨", "LETS GO",
  "i finally finished the book and i need to talk to someone about the ending because i have been staring at the wall for an hour"]
 HOURS = [5,3,1.5,.6,.3,.4,1,3,5,6,6,7,8,7,6,6,7,8,9,10,12,13,12,9]
 SUPER = {datetime(2026,7,18).date(): 9, datetime(2026,3,7).date(): 4, datetime(2026,10,31).date(): 5, datetime(2026,12,25).date(): 4}
+
+# A long tail of emoji: a few all the time, many only now and then.
+TAIL = "😂 🥺 🔥 👀 🤝 😤 🎉 🥲 😍 🙄 💅 🤠 🍜 🥟 ☕️ 🫶 💙 🌞 🏃‍♀️ 🤷‍♀️ 😮‍💨 🐶 🍀 🌧️ 🎧 🚲 🍕 🤯 🫣 🥳 🌊 📚 🪩 🍓 🦆 🧀".split()
+def tail(text): return text + " " + TAIL[int(len(TAIL) * R.random() ** 1.7)] if len(text) > 3 and R.random() < .05 else text
 
 z = 0
 def contact(first, last, hs, org=None, photo=None):
@@ -136,7 +140,7 @@ for fi, (first, last, hs, weight, shape, myPace, theirPace, istart, tone) in enu
                 if sms and R.random() < (.9 if first == "Dad" else .1): c, h, sv = sms[0], sms[1], "SMS"
                 for _ in range(max(1, int(R.expovariate(1 / (1.6 + lvl * .62))))):
                     if t >= END: break
-                    text = R.choice(MINE if me else LINES[tone])
+                    text = tail(R.choice(MINE if me else LINES[tone]))
                     kw = {}
                     if me and R.random() < .012: kw["date_edited"] = stamp(t + timedelta(seconds=40)); T["edited"] += 1
                     if me and R.random() < .004: kw["expressive_send_style_id"] = "com.apple.messages.effect.CKConfettiEffect"

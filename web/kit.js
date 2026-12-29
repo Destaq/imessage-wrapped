@@ -1,4 +1,5 @@
 "use strict";
+const native = !!window.tellApp;
 /* Small drawing helpers shared by every slide. */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -88,6 +89,20 @@ function canvas2d(c, w, h) {
   c.width = w * r; c.height = h * r;
   const x = c.getContext("2d"); x.scale(r, r);
   return x;
+}
+/* One emoji on a 140-point square. Some, like the red heart, carry an invisible extra character that throws off
+   the browser's own centering, so find the painted pixels first and center those. */
+function emojiSprite(k, scale) {
+  const paint = (w, h, s, x, y) => {
+    const c = document.createElement("canvas"); c.width = w * s; c.height = h * s;
+    const g = c.getContext("2d", { willReadFrequently: s === 1 }); g.scale(s, s);
+    g.font = "112px 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji'"; g.fillText(k, x, y);
+    return c;
+  };
+  const px = paint(400, 200, 1, 60, 140).getContext("2d").getImageData(0, 0, 400, 200).data;
+  let l = 400, r = 0, t = 200, b = 0;
+  for (let y = 0, i = 3; y < 200; y++) for (let x = 0; x < 400; x++, i += 4) if (px[i] > 20) { l = Math.min(l, x); r = Math.max(r, x); t = Math.min(t, y); b = Math.max(b, y); }
+  return paint(140, 140, scale, r ? 60 + 70 - (l + r + 1) / 2 : 14, r ? 140 + 70 - (t + b + 1) / 2 : 110);
 }
 
 /* The narrator, and the twelve characters it turns into. */

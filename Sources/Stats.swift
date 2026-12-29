@@ -52,11 +52,10 @@ extension Library {
         let previous = messages.lazy.filter { $0.year == year - 1 && !self.chats[$0.chat].automated }.count
 
         // One pass over the year.
-        var sent = 0, received = 0, sentWords = 0, receivedWords = 0, sentChars = 0
-        var service = [[0, 0], [0, 0], [0, 0]]
+        var sent = 0, received = 0, sentWords = 0
         var letters: [Character: Int] = [:]
-        var days = [Int](repeating: 0, count: length), mineByDay = days
-        var hours = [Int](repeating: 0, count: 24), weekdays = [Int](repeating: 0, count: 7)
+        var days = [Int](repeating: 0, count: length)
+        var hours = [Int](repeating: 0, count: 24)
         var week = [[Int]](repeating: [Int](repeating: 0, count: 24), count: 7)
         var dayPeople: [Int: [Int: Int]] = [:]
         var nightPeople: [Int: Int] = [:], night = 0
@@ -65,7 +64,6 @@ extension Library {
         var personEmoji: [Int: [String: Int]] = [:]
         var myWords: [String: Int] = [:], theirWords: [String: Int] = [:]
         var laughMine: [String: Int] = [:], laughTheirs: [String: Int] = [:]
-        var effects: [String: Int] = [:]
         var facts: [String: Int] = [:]
         var longest = (words: 0, chat: -1)
         func fact(_ k: String, _ n: Int = 1) { facts[k, default: 0] += n }
@@ -84,11 +82,10 @@ extension Library {
         for m in all {
             let d = m.day - first
             days[d] += 1
-            if m.me { sent += 1; mineByDay[d] += 1; service[m.service][0] += 1 } else { received += 1; service[m.service][1] += 1 }
+            if m.me { sent += 1 } else { received += 1 }
             hours[m.hour] += m.me ? 1 : 0
             let weekday = ((m.day % 7) + 7 + 3) % 7       // 0 = Monday
             week[weekday][m.hour] += 1
-            if m.me { weekdays[weekday] += 1 }
             let chat = chats[m.chat]
             let other = chat.isGroup ? m.sender : chat.person
             if other >= 0 { dayPeople[d, default: [:]][other, default: 0] += 1 }
@@ -100,9 +97,7 @@ extension Library {
                 if m.edited { fact("edited") }
                 if m.unsent { fact("unsent") }
                 if m.voice { fact("voice") }
-                if m.link { fact("links") }
                 fact("photos", m.photos); fact("videos", m.videos)
-                if let e = m.effect { effects[e.components(separatedBy: ".").last ?? e, default: 0] += 1 }
             }
             guard !m.text.isEmpty else { continue }
 
@@ -129,17 +124,16 @@ extension Library {
                 if n > 0 { if m.me { laughMine[name, default: 0] += n } else { laughTheirs[name, default: 0] += n } }
             }
             if m.me {
-                sentWords += words; sentChars += text.count
+                sentWords += words
                 if any { emojiMessages += 1 }
                 if words > longest.words { longest = (words, m.chat) }
                 if text.contains("?") { fact("questions") }
-                if text.contains("!") { fact("exclaims") }
                 let up = text.filter(\.isLetter)
                 if up.count >= 5, !up.contains(where: \.isLowercase) { fact("caps") }
                 if sorry.hits(text) > 0 { fact("sorry") }
                 if love.hits(text) > 0 { fact("love") }
                 if thanks.hits(text) > 0 { fact("thanks") }
-            } else { receivedWords += words }
+            }
         }
 
         // Direct conversations: pace, openings, streaks.
@@ -181,10 +175,9 @@ extension Library {
                 if run > best { best = run; bestEnd = d }
             }
             var j: [String: Any] = [
-                "sent": s, "recv": r, "days": dayMine.union(dayTheirs).count, "months": months, "weeks": weeks,
+                "sent": s, "days": dayMine.union(dayTheirs).count, "months": months, "weeks": weeks,
                 "streak": best, "streakEnd": best > 0 ? dateName(bestEnd) : "", "iStart": a, "theyStart": b,
             ]
-            if best > 0 { j["streakStart"] = dateName(bestEnd - best + 1) }
             if mine.count >= 5, let v = median(mine) { j["mine"] = v }
             if theirs.count >= 5, let v = median(theirs) { j["theirs"] = v }
             if let e = personEmoji[p]?.max(by: { ($0.value, $1.key) < ($1.value, $0.key) }), e.value >= 3 { j["emoji"] = e.key }
@@ -219,7 +212,7 @@ extension Library {
         // Tapbacks.
         var given = [Int](repeating: 0, count: 6), got = given
         var customGiven: [String: Int] = [:]
-        var fans: [Int: Int] = [:], laughedAt: [Int: Int] = [:], laughsAtMe: [Int: Int] = [:]
+        var fans: [Int: Int] = [:], laughedAt: [Int: Int] = [:]
         let index = Dictionary(all.enumerated().map { ($1.guid, $0) }, uniquingKeysWith: { a, _ in a })
         var hits: [Int: [Tapback]] = [:]
         var givenTotal = 0, gotTotal = 0
@@ -236,7 +229,6 @@ extension Library {
                 if t.kind < 6 { got[t.kind] += 1 }
                 if t.sender >= 0 {
                     fans[t.sender, default: 0] += 1
-                    if t.kind == 3 || ["😂", "🤣", "💀"].contains(t.emoji ?? "") { laughsAtMe[t.sender, default: 0] += 1 }
                 }
                 hits[i, default: []].append(t)
             }
@@ -247,7 +239,7 @@ extension Library {
         }
         var tap: [String: Any] = ["given": given, "got": got, "givenTotal": givenTotal, "gotTotal": gotTotal,
                                   "custom": customGiven.sorted { ($0.value, $1.key) > ($1.value, $0.key) }.prefix(5).map(\.key)]
-        tap["fan"] = leader(fans); tap["funniest"] = leader(laughedAt); tap["laughsAtMe"] = leader(laughsAtMe)
+        tap["fan"] = leader(fans); tap["funniest"] = leader(laughedAt)
         let hit = hits.filter { (2...140).contains(all[$0.key].text.count) && !all[$0.key].link }
             .max { ($0.value.count, all[$0.key].time) < ($1.value.count, all[$1.key].time) }
         if let hit, hit.value.count >= 2 {
@@ -290,37 +282,49 @@ extension Library {
         facts["codes"] = robots.filter { !$0.me && codes.hits($0.text) > 0 && codeWord.hits($0.text) > 0 }.count
         facts["doubles"] = doubles
 
-        // Who you are, by the numbers. Each score is your value over what would be striking.
+        // Your texting type is whatever is most unusual about you. Each habit is measured in steps away from a typical
+        // texter, so that no type is easier to get than another. Typical values and step sizes are estimates.
         let mineMed = median(allMine), theirMed = median(allTheirs)
         let s = Double(max(1, sent))
         let early = Double(hours[5..<8].reduce(0, +))
         let perRun = Double(runMessages) / Double(max(1, runs))
+        func steps(_ value: Double, typical: Double, step: Double) -> Double { log(max(value, typical / 50) / typical) / step }
         var traits: [(String, Double)] = [
-            ("owl", Double(night) / s / 0.09), ("lark", early / s / 0.10),
-            ("novelist", Double(sentWords) / s / 13), ("rapid", perRun / 2.6),
-            ("hype", Double(givenTotal) / Double(max(1, received)) / 0.16),
-            ("ringleader", Double(groupSent) / s / 0.5), ("poet", Double(emojiMessages) / s / 0.3),
+            ("owl", steps(Double(night) / s, typical: 0.05, step: 0.8)),
+            ("lark", steps(early / s, typical: 0.045, step: 0.7)),
+            ("novelist", steps(Double(sentWords) / s, typical: 7, step: 0.35)),
+            ("rapid", steps(perRun, typical: 1.7, step: 0.22)),
+            ("hype", steps(Double(givenTotal) / Double(max(1, received)), typical: 0.08, step: 0.8)),
+            ("ringleader", steps(Double(groupSent) / s, typical: 0.18, step: 0.75)),
+            ("poet", steps(Double(emojiMessages) / s, typical: 0.08, step: 0.9)),
         ]
-        if iStart + theyStart >= 10 { traits.append(("icebreaker", Double(iStart) / Double(iStart + theyStart) / 0.6)) }
-        if let t = ranked.first { traits.append(("loyalist", Double(t.total) / Double(max(1, ranked.reduce(0) { $0 + $1.total })) / 0.42)) }
-        if let v = mineMed { traits.append(("sprinter", min(2, 75 / max(v, 1)))); traits.append(("ghost", min(2, v / 2700))) }
+        if iStart + theyStart >= 10 {
+            traits.append(("icebreaker", steps(Double(iStart) / Double(iStart + theyStart), typical: 0.5, step: 0.15)))
+        }
+        if let t = ranked.first {
+            traits.append(("loyalist", steps(Double(t.total) / Double(max(1, ranked.reduce(0) { $0 + $1.total })), typical: 0.3, step: 0.4)))
+        }
+        if let v = mineMed {
+            traits.append(("sprinter", -steps(v, typical: 300, step: 0.8)))
+            traits.append(("ghost", steps(v, typical: 300, step: 0.8)))
+        }
         traits.sort { $0.1 > $1.1 }
 
         var out: [String: Any] = [
             "year": year, "me": me, "length": length, "elapsed": elapsed, "partial": elapsed < length,
             "startWeekday": ((first % 7) + 7 + 3) % 7,
             "sent": sent, "received": received, "previous": previous,
-            "sentWords": sentWords, "receivedWords": receivedWords, "sentChars": sentChars,
-            "service": service, "letters": Dictionary(uniqueKeysWithValues: letters.map { (String($0), $1) }),
-            "days": days, "mineByDay": mineByDay, "activeDays": days.lazy.filter { $0 > 0 }.count,
-            "hours": hours, "weekdays": weekdays, "week": week, "busiest": busiest, "quiet": quiet, "night": night,
+            "sentWords": sentWords,
+            "letters": Dictionary(uniqueKeysWithValues: letters.map { (String($0), $1) }),
+            "days": days, "activeDays": days.lazy.filter { $0 > 0 }.count,
+            "hours": hours, "week": week, "busiest": busiest, "quiet": quiet, "night": night,
             "peopleCount": direct.count, "groupCount": groups.count,
             "top": top, "iStart": iStart, "theyStart": theyStart, "startRows": startRows,
             "groups": groupRows, "groupSent": groupSent, "tap": tap,
-            "emoji": Self.rank(emoji, 24), "emojiTotal": emoji.values.reduce(0, +), "theirEmoji": Self.rank(theirEmoji, 5),
+            "emoji": Self.rank(emoji, 80), "emojiKinds": emoji.count, "emojiTotal": emoji.values.reduce(0, +), "theirEmoji": Self.rank(theirEmoji, 5),
             "laughMine": Self.rank(laughMine, 10), "laughTheirs": Self.rank(laughTheirs, 10),
             "signature": signature.map { ["w": $0.0, "n": $0.1, "x": min(99, $0.3)] },
-            "facts": facts, "effects": Self.rank(effects, 3), "longestWords": longest.words,
+            "facts": facts, "longestWords": longest.words,
             "traits": traits.map { ["id": $0.0, "score": $0.1] },
         ]
         if longest.chat >= 0 {
@@ -331,7 +335,7 @@ extension Library {
         if let v = theirMed { out["replyTheirs"] = v }
         out["people"] = Dictionary(uniqueKeysWithValues: used.map { i -> (String, Any) in
             let p = people[i]
-            var j: [String: Any] = ["name": p.name, "first": p.first, "contact": p.isContact]
+            var j: [String: Any] = ["name": p.name, "first": p.first]
             if let d = p.photo { j["photo"] = "data:image/\(d.starts(with: [0xFF, 0xD8]) ? "jpeg" : d.starts(with: [0x89, 0x50]) ? "png" : "heic");base64," + d.base64EncodedString() }
             return (String(i), j)
         })

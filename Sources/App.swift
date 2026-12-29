@@ -1,4 +1,5 @@
 import AppKit
+import JavaScriptCore
 import UniformTypeIdentifiers
 import WebKit
 
@@ -9,9 +10,11 @@ final class DragStrip: NSView {
     }
 }
 
-final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNavigationDelegate {
+/// The slides are web pages, shown in WebKit's older in-process view. The newer WKWebView refuses to start in an app
+/// that has no network permission, and having none is the point: see app.entitlements.
+final class AppDelegate: NSObject, NSApplicationDelegate, WebFrameLoadDelegate, WebPolicyDelegate, WebUIDelegate {
     private var window: NSWindow!
-    private var web: WKWebView!
+    private var web: WebView!
     private var library: Library?
     private var years: [Int] = []
     private var cache: [Int: String] = [:]
@@ -21,13 +24,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     private let selfTest = option("--selftest")      // renders every slide to files, never visibly
 
     func applicationDidFinishLaunching(_ note: Notification) {
-        let config = WKWebViewConfiguration()
-        config.websiteDataStore = .nonPersistent()
-        config.userContentController.add(self, name: "app")
         let frame = NSRect(x: 0, y: 0, width: 1280, height: 800)
-        web = WKWebView(frame: frame, configuration: config)
-        web.navigationDelegate = self
+        web = WebView(frame: frame)
+        web.wantsLayer = true
+        web.setMaintainsBackForwardList(false)
+        web.frameLoadDelegate = self
+        web.policyDelegate = self
+        web.uiDelegate = self
         web.autoresizingMask = [.width, .height]
+        web.preferences.usesPageCache = false
+        // Draw canvases and layers on the graphics chip, as Safari does.
+        for key in ["canvasUsesAcceleratedDrawing", "acceleratedDrawingEnabled", "acceleratedCompositingEnabled"]
+        where web.preferences.responds(to: Selector(("set" + key.prefix(1).uppercased() + key.dropFirst() + ":"))) {
+            web.preferences.setValue(true, forKey: key)
+        }
         if selfTest != nil {
             // WebKit pauses animation in a window nobody can see, which is exactly where the self-test runs.
             web.setValue(false, forKey: "windowOcclusionDetectionEnabled")
@@ -62,21 +72,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         } else { window.orderFrontRegardless() }
         window.makeFirstResponder(web)
         let folder = Bundle.main.resourceURL!.appendingPathComponent("web")
-        web.loadFileURL(folder.appendingPathComponent("index.html"), allowingReadAccessTo: folder)
+        web.mainFrame.load(URLRequest(url: folder.appendingPathComponent("index.html")))
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ app: NSApplication) -> Bool { true }
     func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool { true }
 
     /// The page only ever shows its own files.
-    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
-        decisionHandler(action.request.url?.isFileURL == true ? .allow : .cancel)
+    func webView(_ webView: WebView!, decidePolicyForNavigationAction info: [AnyHashable: Any]!, request: URLRequest!, frame: WebFrame!, decisionListener listener: WebPolicyDecisionListener!) {
+        if request.url?.isFileURL == true { listener.use() } else { listener.ignore() }
     }
+    func webView(_ sender: WebView!, contextMenuItemsForElement element: [AnyHashable: Any]!, defaultMenuItems: [Any]!) -> [Any]! { [] }
 
     // MARK: Messages from the page
 
-    func userContentController(_ c: WKUserContentController, didReceive message: WKScriptMessage) {
-        guard let m = message.body as? [String: Any], let cmd = m["cmd"] as? String else { return }
+    func webView(_ webView: WebView!, didCreateJavaScriptContext context: JSContext!, for frame: WebFrame!) {
+        let tell: @convention(block) (String) -> Void = { [weak self] text in
+            guard let m = (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: Any], let cmd = m["cmd"] as? String else { return }
+            DispatchQueue.main.async { self?.handle(cmd, m) }
+        }
+        context.setObject(tell, forKeyedSubscript: "tellApp" as NSString)
+    }
+
+    private func handle(_ cmd: String, _ m: [String: Any]) {
         switch cmd {
         case "ready", "retry": load()
         case "year": if let y = m["year"] as? Int { play(y) }
@@ -85,17 +103,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_AllFiles")!)
         case "reveal": NSWorkspace.shared.activateFileViewerSelecting([Bundle.main.bundleURL])
         case "shoot": shoot(m)
-        case "oops":
-            problems.append("\(m["where"] ?? ""): \(m["what"] ?? "")")
-            diagnose()
+        case "link": link(m)
+        case "apps": NSWorkspace.shared.open(URL(fileURLWithPath: "/Applications"))
+        case "oops": problems.append("\(m["where"] ?? ""): \(m["what"] ?? "")")
         default: break
         }
     }
 
-    private func js(_ code: String, _ args: [String: Any] = [:]) {
-        web.callAsyncJavaScript(code, arguments: args, in: nil, in: .page) { _ in }
+    /// Calls a function in the page. Arguments travel as JSON, so text from Messages is never run as code.
+    private func call(_ function: String, _ args: Any...) {
+        guard let d = try? JSONSerialization.data(withJSONObject: args) else { return }
+        web.stringByEvaluatingJavaScript(from: "\(function)(...\(String(decoding: d, as: UTF8.self)))")
     }
-    private func show(_ screen: String, _ more: String = "") { js("app.show(name, more)", ["name": screen, "more": more]) }
+    private func ask(_ expression: String) -> String { web.stringByEvaluatingJavaScript(from: "'' + (\(expression))") ?? "" }
+    private func show(_ screen: String, _ more: String = "") { call("app.show", screen, more) }
 
     // MARK: Reading
 
@@ -111,6 +132,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         switch access() {
         case .missing: show("empty")
         case .denied:
+            // Opened straight from the disk image or Downloads, macOS runs a hidden copy, and permission given to that one would not last.
+            let here = Bundle.main.bundlePath
+            if here.hasPrefix("/Volumes/") || here.contains("/AppTranslocation/") { return show("move") }
             show("locked")
             waiting = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak self] _ in
                 guard let self, self.access() == .ok else { return }
@@ -125,7 +149,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
                     DispatchQueue.main.async {
                         self.library = lib; self.cache = [:]
                         self.years = lib.years.filter { (lib.report["year \($0)"] ?? 0) >= 40 }
-                        self.diagnose()
                         guard var y = self.years.first else { self.show("empty"); return }
                         // In January, last year is the one worth wrapping.
                         let now = Calendar.current.dateComponents([.year, .month], from: Date())
@@ -133,7 +156,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
                         self.play(y)
                     }
                 } catch {
-                    DispatchQueue.main.async { self.problems.append("read: \(error)"); self.diagnose(); self.show("error", "\(error)") }
+                    DispatchQueue.main.async { self.problems.append("read: \(error)"); self.show("error", "\(error)") }
                 }
             }
         }
@@ -151,13 +174,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
                 let json = String(decoding: data, as: UTF8.self)
                 library.report["milliseconds to count \(year)"] = ms
                 self.cache[year] = json
-                self.diagnose()
                 self.start(json)
             }
         }
     }
     private func start(_ json: String) {
-        js("app.play(json, years)", ["json": json, "years": years])
+        call("app.play", json, years)
         if let selfTest { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.capture(URL(fileURLWithPath: selfTest)) } }
     }
 
@@ -166,84 +188,79 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         guard let url = Bundle.main.url(forResource: "demo", withExtension: "js", subdirectory: "web"),
               let text = try? String(contentsOf: url, encoding: .utf8), let a = text.range(of: "window.DEMO = ")?.upperBound,
               let b = text.lastIndex(of: ";") else { return }
-        js("app.play(json, [2026])", ["json": String(text[a..<b])])
-    }
-
-    /// Counts only. No names, numbers or message text ever go in here.
-    private func diagnose() {
-        let folder = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/iMessage Wrapped")
-        guard selfTest == nil else { return }
-        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let out: [String: Any] = ["counts": library?.report ?? [:], "problems": problems, "macOS": ProcessInfo.processInfo.operatingSystemVersionString]
-        if let d = try? JSONSerialization.data(withJSONObject: out, options: [.prettyPrinted, .sortedKeys]) {
-            try? d.write(to: folder.appendingPathComponent("diagnostics.json"), options: .atomic)
-        }
+        call("app.play", String(text[a..<b]), [2026])
     }
 
     // MARK: Pictures
 
-    private func picture(_ rect: CGRect, _ done: @escaping (Data?) -> Void) {
-        let c = WKSnapshotConfiguration()
-        c.rect = rect
-        c.snapshotWidth = NSNumber(value: max(Double(rect.width), 2560 / Double(window.backingScaleFactor)))
-        web.takeSnapshot(with: c) { image, _ in
-            done(image?.tiffRepresentation.flatMap(NSBitmapImageRep.init(data:))?.representation(using: .png, properties: [:]))
-        }
+    /// Draws part of the page into a PNG, at least 2560 pixels wide for a full slide.
+    private func picture(_ rect: CGRect) -> Data? {
+        let scale = max(window.backingScaleFactor, 2560 / web.bounds.width)
+        let flipped = web.isFlipped ? rect : CGRect(x: rect.minX, y: web.bounds.height - rect.maxY, width: rect.width, height: rect.height)
+        guard let image = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(rect.width * scale), pixelsHigh: Int(rect.height * scale), bitsPerSample: 8,
+                                           samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return nil }
+        image.size = rect.size
+        web.cacheDisplay(in: flipped, to: image)
+        return image.representation(using: .png, properties: [:])
+    }
+
+    /// The page builds the link; here it is only copied or handed to the share menu. Nothing goes online.
+    private func link(_ m: [String: Any]) {
+        guard let text = m["url"] as? String, let url = URL(string: text), url.host == "messages.simonilincev.com" else { return }
+        if m["how"] as? String == "copy" {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(text, forType: .string)
+        } else { picker(url) }
+    }
+
+    private func picker(_ item: Any) {
+        let mouse = web.convert(window.mouseLocationOutsideOfEventStream, from: nil)
+        NSSharingServicePicker(items: [item]).show(relativeTo: NSRect(x: mouse.x, y: mouse.y, width: 1, height: 1), of: web, preferredEdge: .minY)
     }
 
     private func shoot(_ m: [String: Any]) {
         func v(_ k: String) -> CGFloat { CGFloat((m[k] as? NSNumber)?.doubleValue ?? 0) }
         let name = (m["name"] as? String ?? "iMessage Wrapped") + ".png"
-        picture(CGRect(x: v("x"), y: v("y"), width: v("w"), height: v("h"))) { data in
-            self.js("app.shot()")
-            guard let data else {
-                let alert = NSAlert(); alert.messageText = "The picture couldn't be made. Try again."
-                alert.beginSheetModal(for: self.window); return
-            }
-            if m["how"] as? String == "share" {
-                let folder = FileManager.default.temporaryDirectory.appendingPathComponent("iMessage Wrapped")
-                try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-                let file = folder.appendingPathComponent(name)
-                guard (try? data.write(to: file)) != nil else { return }
-                let mouse = self.web.convert(self.window.mouseLocationOutsideOfEventStream, from: nil)
-                NSSharingServicePicker(items: [file]).show(relativeTo: NSRect(x: mouse.x, y: mouse.y, width: 1, height: 1), of: self.web, preferredEdge: .minY)
-            } else {
-                let panel = NSSavePanel()
-                panel.nameFieldStringValue = name
-                panel.allowedContentTypes = [.png]
-                panel.beginSheetModal(for: self.window) { if $0 == .OK, let url = panel.url { try? data.write(to: url) } }
-            }
+        let picked = picture(CGRect(x: v("x"), y: v("y"), width: v("w"), height: v("h")))
+        call("app.shot")
+        guard let data = picked else {
+            let alert = NSAlert(); alert.messageText = "The picture couldn't be made. Try again."
+            alert.beginSheetModal(for: window); return
+        }
+        if m["how"] as? String == "share" {
+            let folder = FileManager.default.temporaryDirectory.appendingPathComponent("iMessage Wrapped")
+            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let file = folder.appendingPathComponent(name)
+            guard (try? data.write(to: file)) != nil else { return }
+            picker(file)
+        } else {
+            let panel = NSSavePanel()
+            panel.nameFieldStringValue = name
+            panel.allowedContentTypes = [.png]
+            panel.beginSheetModal(for: window) { if $0 == .OK, let url = panel.url { try? data.write(to: url) } }
         }
     }
 
+    /// `--selftest FOLDER` saves every slide as the app really draws it. `--shard 0/3` takes every third one, so copies can share the work.
     private func capture(_ folder: URL) {
-        // Blank pictures must not pass: count animation frames first, and check that entrances have finished below.
-        let probe = """
-            let n = 0, on = true; (function f() { n++; on && requestAnimationFrame(f) })();
-            await new Promise(r => setTimeout(r, 1000)); on = false;
-            return [deck.map(s => s.id), n, document.visibilityState];
-            """
-        web.callAsyncJavaScript(probe, arguments: [:], in: nil, in: .page) { result in
-            let answer = (try? result.get()) as? [Any] ?? []
-            let ids = answer.first as? [String] ?? []
-            let frames = answer.count > 1 ? (answer[1] as? Int ?? 0) : 0
-            print("frames in a second: \(frames), page \(answer.last ?? "gone"), window visible: \(self.window.isVisible), alpha \(self.window.alphaValue), level \(self.window.level.rawValue), detection \(self.web.value(forKey: "windowOcclusionDetectionEnabled") ?? "?")")
-            if frames < 20 { self.problems.append("animation is not running") }
-            // `--shard 0/3` takes every third slide, so several copies can share the work.
-            let shard = (option("--shard") ?? "0/1").split(separator: "/").compactMap { Int($0) }
-            let mine = ids.indices.filter { $0 % shard[1] == shard[0] }
-            func next(_ i: Int) {
-                guard i < mine.count else { print("captured \(mine.count) of \(ids.count), problems \(self.problems)"); exit(self.problems.isEmpty ? 0 : 1) }
-                let id = ids[mine[i]]
-                self.js("go(\(mine[i]), true); document.body.classList.add('shooting')")
-                DispatchQueue.main.asyncAfter(deadline: .now() + (id == "emoji" ? 5 : 2.6)) {
-                    self.picture(CGRect(x: 0, y: 0, width: 1280, height: 800)) { d in
-                        try? d?.write(to: folder.appendingPathComponent(id + ".png")); next(i + 1)
-                    }
-                }
+        let ids = ask("deck.map(s => s.id)").split(separator: ",").map(String.init)
+        let shard = (option("--shard") ?? "0/1").split(separator: "/").compactMap { Int($0) }
+        let mine = ids.indices.filter { $0 % shard[1] == shard[0] }
+        // Blank pictures must not pass, so count how many frames each slide animated.
+        _ = ask("(window.frames_ = 0, (function f() { frames_++; requestAnimationFrame(f) })())")
+        func next(_ i: Int) {
+            guard i < mine.count else { print("captured \(mine.count) of \(ids.count), problems \(problems)"); exit(problems.isEmpty ? 0 : 1) }
+            let id = ids[mine[i]], wait = id == "emoji" ? 5 : 2.6
+            _ = ask("(frames_ = 0, go(\(mine[i]), true), document.body.classList.add('shooting'))")
+            DispatchQueue.main.asyncAfter(deadline: .now() + wait) {
+                let rate = (Double(self.ask("frames_")) ?? 0) / wait
+                print(id, "\(Int(rate)) frames a second")
+                if rate < 20 { self.problems.append("\(id) is not animating") }
+                try? self.picture(CGRect(x: 0, y: 0, width: 1280, height: 800))?.write(to: folder.appendingPathComponent(id + ".png"))
+                next(i + 1)
             }
-            next(0)
         }
+        next(0)
     }
 
     // MARK: Menu
