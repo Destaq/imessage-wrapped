@@ -442,29 +442,31 @@ slide({
   },
 });
 
-/* ---------- Tapbacks ---------- */
-const TAPS = [["❤️", "hearts"], ["👍", "thumbs up"], ["👎", "thumbs down"], ["😂", "laughs"], ["‼️", "emphasis"], ["❓", "questions"]];
+/* ---------- Reactions ---------- */
+const TAPS = [["❤️", "hearts"], ["👍", "thumbs up"], ["👎", "thumbs down"], ["HA", "Haha"], ["‼️", "emphasis"], ["❓", "questions"]];
 slide({
   id: "taps", bg: "#ffffff", fg: "#0c0d12", when: d => d.tap.givenTotal + d.tap.gotTotal >= 10,
   html: d => {
-    const t = d.tap, h = t.hit, max = Math.max(1, ...t.given, ...t.got), X = 640, bw = 92;
+    const t = d.tap, h = t.hit, more = [t.givenTotal - sum(t.given), t.gotTotal - sum(t.got)];     // any other emoji
+    const kinds = TAPS.map(([e, name], i) => ({ e, name, a: t.given[i], b: t.got[i] })).concat(more[0] + more[1] > 0 ? [{ e: "other", name: "other emoji", a: more[0], b: more[1] }] : []);
+    const max = Math.max(1, ...kinds.flatMap(k => [k.a, k.b])), bw = h ? 560 / kinds.length : 1120 / kinds.length, w = h ? bw * .37 : 58, Hh = h ? 150 : 330, y = 700, X = h ? 640 : 80 + (bw - w * 2 - 4) / 2;
     const text = h ? (state.hide ? "(your secret)" : esc(h.text)) : "", len = h ? h.text.length : 0, fs = len < 30 ? 64 : len < 95 ? 44 : 34;
     const icons = h ? h.icons.slice(0, 7) : [];
     const chart = `<svg class="abs" style="left:0;top:0" width="1280" height="800">
-      ${TAPS.map(([e, name], i) => { const x = h ? X + i * bw : 250 + i * 134, w = h ? 34 : 50, a = t.given[i], b = t.got[i], Hh = 150, y = 700, ha = Math.max(8, a / max * Hh), hb = Math.max(8, b / max * Hh);
-        return `<g ${tipAttr(`${name}: ${n0(a)} given, ${n0(b)} received`)}><rect x="${x - 4}" y="${y - Hh - 10}" width="${w * 2 + 12}" height="${Hh + 60}" fill="transparent"/><rect class="up" style="--i:${i + 6};transform-box:fill-box" x="${x}" y="${y - ha}" width="${w}" height="${ha}" rx="${Math.min(12, ha / 2)}" fill="#0a7cff"/><rect class="up" style="--i:${i + 7};transform-box:fill-box" x="${x + w + 4}" y="${y - hb}" width="${w}" height="${hb}" rx="${Math.min(12, hb / 2)}" fill="#d3d4da"/><text x="${x + w + 2}" y="${y + 36}" text-anchor="middle" font-size="26">${e}</text></g>`; }).join("")}</svg>`;
-    const notes = [`${my("You", "I")} gave out <b>${n0(t.givenTotal)}</b> <span style="color:#0a7cff">■</span> and got <b>${n0(t.gotTotal)}</b> back <span style="color:#c3c5cd">■</span>.`];
+      ${kinds.map(({ e, name, a, b }, i) => { const x = X + i * bw, ha = Math.max(8, a / max * Hh), hb = Math.max(8, b / max * Hh);
+        return `<g ${tipAttr(`${name}: ${n0(a)} given, ${n0(b)} received`)}><rect x="${x - 4}" y="${y - Hh - 10}" width="${w * 2 + 12}" height="${Hh + 60}" fill="transparent"/><rect class="up" style="--i:${i + 6};transform-box:fill-box" x="${x}" y="${y - ha}" width="${w}" height="${ha}" rx="${Math.min(12, ha / 2)}" fill="#0a7cff"/><rect class="up" style="--i:${i + 7};transform-box:fill-box" x="${x + w + 4}" y="${y - hb}" width="${w}" height="${hb}" rx="${Math.min(12, hb / 2)}" fill="#d3d4da"/>${e === "HA" ? [30, 47].map(up => `<text x="${x + w + 2}" y="${y + up}" text-anchor="middle" font-size="18" font-weight="900" fill="#0a7cff" transform="rotate(-8 ${x + w + 2} ${y + 36})">HA</text>`).join("") : `<text x="${x + w + 2}" y="${y + 36}" text-anchor="middle" font-size="${e === "other" ? 19 : 26}" font-weight="700" fill="#0c0d12">${e}</text>`}</g>`; }).join("")}</svg>`;
+    const notes = [`${my("You", "I")} reacted <b>${n0(t.givenTotal)}</b> times <span style="color:#0a7cff">■</span> and got <b>${n0(t.gotTotal)}</b> back <span style="color:#c3c5cd">■</span>.`];
     const same = t.fan && t.funniest && t.fan.id === t.funniest.id;
-    if (t.fan) notes.push(`${nm(t.fan.id)} reacted to ${my("you", "me")} the most, ${n0(t.fan.n)} times${same ? `, and made ${my("you", "me")} laugh the most too` : ""}.`);
-    if (t.funniest && !same) notes.push(`${nm(t.funniest.id)} made ${my("you", "me")} laugh the most.`);
+    if (t.fan) notes.push(`${nm(t.fan.id)} reacted to ${my("you", "me")} the most, ${n0(t.fan.n)} times${same ? `, and got the most Hahas from ${my("you", "me")} too` : ""}.`);
+    if (t.funniest && !same) notes.push(`${nm(t.funniest.id)} got the most Hahas from ${my("you", "me")}.`);
     return h ? `
     <div class="abs h r" style="left:80px;top:100px;width:1100px;font-size:68px">${my("Your", "My")} biggest hit</div>
     <div class="abs" style="right:104px;top:248px;width:1060px;display:flex;justify-content:flex-end">
       <div class="b" style="--i:3;transform-origin:100% 100%;position:relative">${bubble("me", text, "", `font-size:${fs}px;font-weight:700;max-width:1000px`)}
-        <div style="position:absolute;left:-30px;top:-46px;display:flex">${icons.map((e, i) => `<span class="b" style="--i:${7 + i * 1.4};width:62px;height:62px;border-radius:50%;background:#e9e9eb;box-shadow:0 0 0 4px #fff;display:grid;place-items:center;font-size:32px;margin-right:-14px">${esc(e)}</span>`).join("")}</div>
+        <div style="position:absolute;left:-30px;top:-46px;display:flex">${icons.map((e, i) => `<span class="b" style="--i:${7 + i * 1.4};width:62px;height:62px;border-radius:50%;background:#e9e9eb;box-shadow:0 0 0 4px #fff;display:grid;place-items:center;font-size:32px;margin-right:-14px">${e === "HA" ? `<b style="font-size:18px;line-height:.92;font-weight:900;color:#0a7cff;transform:rotate(-8deg)">HA<br>HA</b>` : esc(e)}</span>`).join("")}</div>
       </div></div>
     <div class="abs p r" style="left:80px;top:486px;width:440px;font-size:23px;line-height:1.42;--i:6">${plural(h.n, "reaction")} ${h.group ? "in" : "from"} ${state.hide ? (h.group ? "a group chat" : "a friend") : esc(clip(h.where, 30))}, ${h.date}.<br><br>${notes.join(" ")}</div>${chart}`
-    : `<div class="abs h r" style="left:80px;top:100px;width:1100px">${n0(t.givenTotal + t.gotTotal)} tapbacks</div><div class="abs p r" style="left:80px;top:206px;width:900px;--i:1">${notes.join(" ")}</div>${chart}`;
+    : `<div class="abs h r" style="left:80px;top:100px;width:1100px">${n0(t.givenTotal + t.gotTotal)} reactions</div><div class="abs p r" style="left:80px;top:206px;width:900px;--i:1">${notes.join(" ")}</div>${chart}`;
   },
 });
 

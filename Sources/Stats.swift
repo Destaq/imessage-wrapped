@@ -54,7 +54,7 @@ extension Library {
         var sent = 0, received = 0, sentWords = 0
         var letters: [Character: Int] = [:]
         var days = [Int](repeating: 0, count: length)
-        var hours = [Int](repeating: 0, count: 24)
+        var hours = [Int](repeating: 0, count: 24), theirHours = hours
         var week = [[Int]](repeating: [Int](repeating: 0, count: 24), count: 7)
         var dayPeople: [Int: [Int: Int]] = [:]
         var nightPeople: [Int: Int] = [:], night = 0
@@ -90,6 +90,7 @@ extension Library {
             days[d] += 1
             if m.me { sent += 1 } else { received += 1 }
             hours[m.hour] += m.me ? 1 : 0
+            if !m.me { theirHours[m.hour] += 1 }
             let weekday = ((m.day % 7) + 7 + 3) % 7       // 0 = Monday
             week[weekday][m.hour] += 1
             let chat = chats[m.chat]
@@ -231,7 +232,7 @@ extension Library {
             if t.me, !m.me {
                 givenTotal += 1
                 if t.kind < 6 { given[t.kind] += 1 } else if let e = t.emoji { customGiven[e, default: 0] += 1 }
-                let funny = t.kind == 3 || ["😂", "🤣", "💀"].contains(t.emoji ?? "")
+                let funny = t.kind == 3
                 if funny, m.sender >= 0 { laughedAt[m.sender, default: 0] += 1 }
             } else if !t.me, m.me {
                 gotTotal += 1
@@ -253,11 +254,11 @@ extension Library {
             .max { ($0.value.count, all[$0.key].time) < ($1.value.count, all[$1.key].time) }
         if let hit, hit.value.count >= 2 {
             let m = all[hit.key]
-            let icons = ["❤️", "👍", "👎", "😂", "‼️", "❓"]
+            let icons = ["❤️", "👍", "👎", "HA", "‼️", "❓"]
             tap["hit"] = ["text": m.text, "n": hit.value.count, "date": dateName(m.day),
                           "where": chats[m.chat].isGroup ? chats[m.chat].name : people[chats[m.chat].person].first,
                           "group": chats[m.chat].isGroup,
-                          "icons": hit.value.map { $0.kind < 6 ? icons[$0.kind] : ($0.emoji ?? "👍") }]
+                          "icons": hit.value.sorted { ($0.time, $0.kind) < ($1.time, $1.kind) }.map { $0.kind < 6 ? icons[$0.kind] : ($0.emoji ?? "👍") }]
         }
 
         // Words you use far more than the people texting you, on enough different days to be a habit.
@@ -298,9 +299,16 @@ extension Library {
         let early = Double(hours[5..<8].reduce(0, +))
         let perRun = Double(runMessages) / Double(max(1, runs))
         func steps(_ value: Double, typical: Double, step: Double) -> Double { log(max(value, typical / 50) / typical) / step }
+        // A student crowd is up at 2 AM and a family chat isn't, so what counts as late or early is mostly set by the people you text.
+        func usual(_ span: Range<Int>, _ guess: Double) -> Double {
+            let all = theirHours.reduce(0, +)
+            guard all >= 200 else { return guess }
+            let friends = min(0.3, max(0.005, Double(theirHours[span].reduce(0, +)) / Double(all)))
+            return cbrt(guess * friends * friends)
+        }
         var traits: [(String, Double)] = [
-            ("owl", steps(Double(night) / s, typical: 0.05, step: 0.8)),
-            ("lark", steps(early / s, typical: 0.045, step: 0.7)),
+            ("owl", steps(Double(night) / s, typical: usual(0..<5, 0.045), step: 0.65)),
+            ("lark", steps(early / s, typical: usual(5..<8, 0.03), step: 0.7)),
             ("novelist", steps(Double(sentWords) / s, typical: 7, step: 0.35)),
             ("rapid", steps(perRun, typical: 1.7, step: 0.22)),
             ("hype", steps(Double(givenTotal) / Double(max(1, received)), typical: 0.08, step: 0.8)),
@@ -314,8 +322,10 @@ extension Library {
             traits.append(("loyalist", steps(Double(t.total) / Double(max(1, ranked.reduce(0) { $0 + $1.total })), typical: 0.3, step: 0.4)))
         }
         if let v = mineMed {
-            traits.append(("sprinter", -steps(v, typical: 300, step: 0.8)))
-            traits.append(("ghost", steps(v, typical: 300, step: 0.8)))
+            // Quick chats make everyone quick, so half of it is how you compare with the people you text.
+            let usual = (90 * max(1, theirMed ?? 90)).squareRoot()
+            traits.append(("sprinter", -steps(v, typical: usual, step: 0.9)))
+            traits.append(("ghost", steps(v, typical: usual, step: 0.9)))
         }
         traits.sort { $0.1 > $1.1 }
 

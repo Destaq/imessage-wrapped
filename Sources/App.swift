@@ -43,19 +43,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WebFrameLoadDelegate, 
         web.uiDelegate = self
         web.autoresizingMask = [.width, .height]
         web.preferences.usesPageCache = false
-        // Draw canvases and layers on the graphics chip, as Safari does.
-        for key in ["canvasUsesAcceleratedDrawing", "acceleratedDrawingEnabled", "acceleratedCompositingEnabled"]
+        // Draw canvases on the graphics chip, as Safari does. acceleratedDrawingEnabled has to be switched off, since it is on
+        // by default and filled shapes then go missing on screen, though never in saved pictures.
+        for (key, on) in [("canvasUsesAcceleratedDrawing", true), ("acceleratedCompositingEnabled", true), ("acceleratedDrawingEnabled", false)]
         where web.preferences.responds(to: Selector(("set" + key.prefix(1).uppercased() + key.dropFirst() + ":"))) {
-            web.preferences.setValue(true, forKey: key)
+            web.preferences.setValue(on, forKey: key)
         }
         if selfTest != nil {
             // WebKit pauses animation in a window nobody can see, which is exactly where the self-test runs.
             web.setValue(false, forKey: "windowOcclusionDetectionEnabled")
             NSApp.setActivationPolicy(.accessory)   // .prohibited would hide the window and stop animation
             window = NSWindow(contentRect: frame, styleMask: style, backing: .buffered, defer: false)
-            // Fully transparent and beneath the wallpaper: on a display, so animation runs, but never visible.
-            window.alphaValue = 0
+            // Beneath the wallpaper: on a display, so animation runs, but never visible.
             window.ignoresMouseEvents = true
+            window.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
             window.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) - 1)
         } else {
             NSApp.setActivationPolicy(.regular)
@@ -277,6 +278,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WebFrameLoadDelegate, 
                 if rate < 20 { self.problems.append("\(id) is not animating") }
                 let png = self.picture(CGRect(x: 0, y: 0, width: 1280, height: 800))
                 try? png?.write(to: folder.appendingPathComponent(id + ".png"))
+                #if TEST
+                if let png, let bad = Screen.differs(self.window, from: png) { self.problems.append("\(id) looks different on screen, \(bad)") }
+                #endif
                 let top = png.flatMap(NSBitmapImageRep.init(data:))?.colorAt(x: 1280, y: 2)?.usingColorSpace(.deviceRGB)
                 let white = top.map { min($0.redComponent, $0.greenComponent, $0.blueComponent) > 0.995 } ?? true
                 if white, self.ask("getComputedStyle(current).backgroundColor") != "rgb(255, 255, 255)" { self.problems.append("\(id) has a white strip on top") }

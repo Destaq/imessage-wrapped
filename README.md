@@ -55,7 +55,7 @@ The app appears next to the script.
 - Short codes, businesses and strangers you never answered are left out, and turn up as "robots".
 - Texting first means after eight quiet hours.
 - Hours and days follow your Mac's clock. If you texted from somewhere else, pick that time zone in Settings (⌘,).
-- Your texting type is the habit furthest from a typical texter's. What's typical is my estimate, in [`Stats.swift`](Sources/Stats.swift).
+- Your texting type is the habit furthest from a typical texter's. For reply speed and late or early hours, typical is mostly set by your own friends. The rest is my estimate, in [`Stats.swift`](Sources/Stats.swift).
 - Only texts on your Mac count. If a year looks thin, turn on Messages in iCloud and let it catch up.
 
 ## Code

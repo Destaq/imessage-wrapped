@@ -11,7 +11,7 @@ rm -rf "$OUT"; mkdir -p "$OUT/$APP/Contents/MacOS" "$OUT/$APP/Contents/Resources
 [ -x node_modules/.bin/tsc ] || npm ci --silent
 pids=(); npx tsc & pids+=($!)
 for arch in arm64 x86_64; do
-  swiftc -O -swift-version 5 -target "$arch-apple-macos13.0" Sources/*.swift ${TEST:+tests/Clicks.swift -D TEST} -lsqlite3 -o "$OUT/$arch" & pids+=($!)
+  swiftc -O -swift-version 5 -target "$arch-apple-macos13.0" Sources/*.swift ${TEST:+tests/Clicks.swift tests/Screen.swift -D TEST} -lsqlite3 -o "$OUT/$arch" & pids+=($!)
 done
 for p in "${pids[@]}"; do wait "$p"; done
 lipo -create "$OUT/arm64" "$OUT/x86_64" -output "$OUT/$APP/Contents/MacOS/iMessage Wrapped"
@@ -27,8 +27,8 @@ cat > "$OUT/$APP/Contents/Info.plist" <<P
 <key>CFBundleExecutable</key><string>iMessage Wrapped</string>
 <key>CFBundleIconFile</key><string>AppIcon</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>1.4</string>
-<key>CFBundleVersion</key><string>7</string>
+<key>CFBundleShortVersionString</key><string>1.4.1</string>
+<key>CFBundleVersion</key><string>8</string>
 <key>LSMinimumSystemVersion</key><string>13.0</string>
 <key>LSApplicationCategoryType</key><string>public.app-category.entertainment</string>
 <key>NSHighResolutionCapable</key><true/>

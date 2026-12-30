@@ -28,4 +28,8 @@ for e in s["signature"]:
     x = min(99, (mine[e["w"]] + .5) / (theirs.get(e["w"], 0) + .5) * share)
     same(f"says {e['w']} {e['n']} times, {e['x']:.1f} times as often", (e["n"], abs(e["x"] / x - 1) < .04), (mine[e["w"]], True))
 same("enough habits for the words slide", len(s["signature"]) == 8, True)
+
+# The invented owner and friends keep the same hours, and nobody answers quickly.
+score = {x["id"]: x["score"] for x in s["traits"]}
+same("texting type", s["traits"][0]["id"], "poet"); same("not a sprinter", score["sprinter"] < 0, True)
 sys.exit(bad > 0)
