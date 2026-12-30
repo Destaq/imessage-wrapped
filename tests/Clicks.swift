@@ -51,7 +51,7 @@ enum Clicks {
         }
         then { press("#share"); press("[data-link=copy]") }
         then { check("Copy link copies a story link", copied.hasPrefix("https://messages.simonilincev.com/s#"), "\(copied.count) characters") }
-        then { hours = copied; press("[data-close]"); press("#hide"); press("#share"); check("The box says names are hidden", js("document.querySelector('#seen').textContent").contains("photos are hidden")); press("[data-link=copy]") }
+        then { hours = copied; check("Photos in the link are sharp", js("(Object.values(unpackStory(`\(copied.split(separator: "#").last ?? "")`).people).find(p => p.photo) || {}).photo.slice(0, 15)") == "data:image/avif"); press("[data-hide]"); check("The share box hides names and stays open", js("document.querySelector('#seen').textContent").contains("photos are hidden") && js("document.querySelector('#sheet').hidden") == "false"); press("[data-link=copy]") }
         then { check("Hidden names and photos stay out of the link", copied.count < 1700 && hours.count > copied.count + 2000, "\(copied.count) characters, \(hours.count) with friends"); press("[data-close]"); press("#hide"); press("#share"); press("[data-link=copy]") }
         then { press("[data-link=share]") }
         then { let u = shared.last as? URL; check("Send link hands over the same link", u?.absoluteString == copied); check("macOS offers places to send it", !seen(u).isEmpty, seen(u)); press("[data-close]") }

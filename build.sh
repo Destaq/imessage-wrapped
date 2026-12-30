@@ -27,8 +27,8 @@ cat > "$OUT/$APP/Contents/Info.plist" <<P
 <key>CFBundleExecutable</key><string>iMessage Wrapped</string>
 <key>CFBundleIconFile</key><string>AppIcon</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>1.3.1</string>
-<key>CFBundleVersion</key><string>5</string>
+<key>CFBundleShortVersionString</key><string>1.3.2</string>
+<key>CFBundleVersion</key><string>6</string>
 <key>LSMinimumSystemVersion</key><string>13.0</string>
 <key>LSApplicationCategoryType</key><string>public.app-category.entertainment</string>
 <key>NSHighResolutionCapable</key><true/>
@@ -36,6 +36,7 @@ cat > "$OUT/$APP/Contents/Info.plist" <<P
 P
 cp app.entitlements "$OUT/allowed.plist"
 if [ -n "$TEST" ]; then
+  /usr/libexec/PlistBuddy -c "Add :LSUIElement bool true" "$OUT/$APP/Contents/Info.plist"      # no Dock icon
   /usr/libexec/PlistBuddy -c "Add :com.apple.security.temporary-exception.files.absolute-path.read-write array" \
     -c "Add :com.apple.security.temporary-exception.files.absolute-path.read-write:0 string $TEST/" "$OUT/allowed.plist"
 fi

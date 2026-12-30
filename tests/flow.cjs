@@ -32,7 +32,7 @@ const until = async (p, what) => { for (let i = 0; i < 200; i++) { if (await p.e
     await p.click("[data-link=copy]"); await until(p, "sent.at(-1).cmd === 'link'"); const m = await p.evaluate("sent.at(-1)"); assert.equal(m.cmd, "link"); assert.ok(m.url.startsWith("https://messages.simonilincev.com/s#"));
     assert.ok(await p.evaluate(u => { const d = unpackStory(u.split("#")[1]); return d.named && d.sent === DEMO.sent; }, m.url), "the link opens again");
     await p.keyboard.press("Escape"); assert.ok(await p.evaluate("document.querySelector('#sheet').hidden"));
-    await p.click("#hide"); await p.click("#share"); await p.click("[data-link=copy]"); await until(p, `sent.at(-1).url !== ${JSON.stringify(m.url)}`); assert.ok(await p.evaluate("!unpackStory(sent.at(-1).url.split('#')[1]).named"), "hidden friends stay out of the link"); await p.click("[data-pic=share]"); await until(p, "sent.at(-1).cmd === 'shoot'"); await p.evaluate("app.shot()");
+    await p.click("#share"); await p.click("[data-hide]"); assert.ok(await p.evaluate("state.hide && document.querySelector('#seen').innerText.includes('are hidden')"), "the share box can hide names"); await p.click("[data-link=copy]"); await until(p, `sent.at(-1).url !== ${JSON.stringify(m.url)}`); assert.ok(await p.evaluate("!unpackStory(sent.at(-1).url.split('#')[1]).named"), "hidden friends stay out of the link"); await p.click("[data-pic=share]"); await until(p, "sent.at(-1).cmd === 'shoot'"); await p.evaluate("app.shot()");
   };
   const screens = ["locked", "move", "loading", "empty", "error"].map(async s => { const p = await open("?screen=" + s); await p.waitForTimeout(2600); await p.screenshot({ path: `${out}/screen-${s}.png` }); });
   await Promise.all([story(), inApp(), ...screens]);

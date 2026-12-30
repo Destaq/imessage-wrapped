@@ -14,15 +14,17 @@ const SIZES = [{ upTo: 1, size: 128, coarse: 26 }, { upTo: 5, size: 80, coarse: 
 const sizeOf = (i: number) => SIZES.findIndex(s => i < s.upTo);
 /** One photo, as pixels in each of the SIZES. */
 type Pixels = Uint8ClampedArray[];
-interface Extras { names?: boolean; words?: boolean; photos?: Map<string, Pixels> }
+interface Extras { names?: boolean; words?: boolean; photos?: Map<string, Pixels>; order?: Id[] }
+const digits = (n: number) => { let s = ""; n = Math.max(0, Math.round(n || 0)); do { const low = n % 32; n = Math.floor(n / 32); s += ABC[low + (n ? 32 : 0)]; } while (n); return s; };
 
-function packStory(d: Year, { names = false, words = false, photos }: Extras = {}) {
+/** `order` is filled with everyone in the link, in the order their names and photos follow. */
+function packStory(d: Year, { names = false, words = false, photos, order: ids = [] }: Extras = {}) {
   let out = "";
   const int = (n: unknown) => put(Number(n));
-  const put = (n: number) => { n = Math.max(0, Math.round(n || 0)); do { const low = n % 32; n = Math.floor(n / 32); out += ABC[low + (n ? 32 : 0)]; } while (n); };
+  const put = (n: number) => { out += digits(n); };
   const str = (s?: string) => { const b = base64(new TextEncoder().encode(s || "")); int(b.length); out += b; };
   const series = (a: number[]) => { const m = Math.max(1, ...a); int(a.length); int(m); for (const v of a) out += ABC[Math.round(Math.sqrt(v / m) * 63)]; };
-  const ids: Id[] = [], ref = (id?: Id | null) => { if (id === undefined || id === null) return 0; let i = ids.indexOf(id); if (i < 0) i = ids.push(id) - 1; return i + 1; };
+  const ref = (id?: Id | null) => { if (id === undefined || id === null) return 0; let i = ids.indexOf(id); if (i < 0) i = ids.push(id) - 1; return i + 1; };
   const top = d.top.slice(0, 5), starts = d.startRows.map(r => ({ ...r, s: r.me / Math.max(1, r.me + r.them) })).sort((a, b) => b.s - a.s);
   const rows = starts.length > 6 ? [...starts.slice(0, 3), ...starts.slice(-3)] : starts, y = d.year;
   top.forEach(t => ref(t.id));
@@ -84,6 +86,11 @@ function unpackStory(s: string): Year {
   /* Photos come last, so a link that an app cut short still opens, just without them. */
   if (d.named && at < s.length) try {
     const has = names.map(int);
+    if (has.includes(2)) has.forEach((h, i) => {
+      if (h !== 2) return;
+      const side = Math.min(int(), 1024), n = upTo(60000), b = s.slice(at, at += n); if (b.length < n) throw new Error("cut short");
+      const file = unbase64(b); d.people[i].photo = "data:image/avif;base64," + btoa(String.fromCharCode(...side ? avif(file, side) : file));
+    }); else
     SIZES.forEach((k, size) => {
       const who = has.flatMap((h, i) => h && sizeOf(i) === size ? [i] : []), n = upTo(60000), b = s.slice(at, at += n); if (b.length < n) throw new Error("cut short");
       unpackPhotos(unbase64(b), who.length, k.size, k.coarse).forEach((p, i) => d.people[who[i]].photo = p);
@@ -110,5 +117,18 @@ async function linkPhotos(d: Year) {
   }));
   return out;
 }
+/* The same as sharp AVIFs, made by the app. The most bytes each may take keep a whole link under 20,000 characters, the longest macOS still treats as a link. */
+const SHARP = [{ side: 360, most: 4800 }, { side: 208, most: 1800 }, { side: 72, most: 560 }];
+async function sharpPhotos(d: Year, order: Id[]) {
+  if (!window.shrinkPhoto) return "";
+  const files: string[] = [];
+  for (const [i, id] of order.slice(0, 40).entries()) { const p = d.people[id]?.photo, k = SHARP[sizeOf(i)]; files.push(p ? await window.shrinkPhoto(p, k.side, k.most) : ""); }
+  if (!files.some(Boolean)) return "";
+  return files.map(f => digits(f ? 2 : 0)).join("") + files.filter(Boolean).map(f => { const { side, body } = avifBody(unbase64(f)), b = base64(body); return digits(side) + digits(b.length) + b; }).join("");
+}
 /* A link holds what is on the screen. */
-const storyLink = async () => `${SITE}s#${packStory(state.data, state.hide ? {} : { names: true, words: true, photos: await linkPhotos(state.data) })}`;
+async function storyLink() {
+  const d = state.data; if (state.hide) return `${SITE}s#${packStory(d)}`;
+  const order: Id[] = [], story = packStory(d, { names: true, words: true, order }), photos = await sharpPhotos(d, order);
+  return `${SITE}s#${photos ? story + photos : packStory(d, { names: true, words: true, photos: await linkPhotos(d) })}`;
+}

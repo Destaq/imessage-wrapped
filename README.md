@@ -36,7 +36,7 @@ That prints everything the app may do, and macOS enforces the list. Going online
 - Of your own files, the app can open Messages and Contacts, and it can't change either.
 - It needs Full Disk Access because macOS has no smaller permission for Messages. You can switch it off when you're done.
 - If Messages is busy, the app reads a temporary copy and deletes it. Otherwise it only saves the pictures you ask it to. A picture you share also sits in the app's temporary folder until macOS clears it.
-- A story link holds your first name, your numbers, your top emoji and signature words, and your friends' first names and small photos. Press Hide names and photos first and those stay out, signature words too. Messages and group names are never in it. All of it comes after the `#`, a part browsers don't send to the website. Anyone who has the link can read what's in it.
+- A story link holds your first name, your numbers, your top emoji and signature words, and your friends' first names and photos. Press Hide names and photos first and those stay out, signature words too. Messages and group names are never in it. All of it comes after the `#`, a part browsers don't send to the website. Anyone who has the link can read what's in it.
 
 ## Build it yourself
 
@@ -65,7 +65,7 @@ The app appears next to the script. Move it to Applications before you open it, 
 | `Sources/DB.swift`, `Contacts.swift`, `Library.swift` | Read the databases, including text stored only in `attributedBody` |
 | `Sources/Stats.swift` | Works out everything shown, as one JSON object per year |
 | `Sources/App.swift`, `Settings.swift` | The window, the permission, saving, sharing and the time zone |
-| `web/` | The slides, in TypeScript, the story links in `link.ts` and the tiny photos inside them in `photos.ts`. Run `npx tsc`, then open `web/index.html` in a browser to see them |
+| `web/` | The slides, in TypeScript, the story links in `link.ts` and the photos inside them in `photos.ts`. Run `npx tsc`, then open `web/index.html` in a browser to see them |
 | `site/` | The website |
 | `tests/` | Invented messages, and the checks that run on them |
 

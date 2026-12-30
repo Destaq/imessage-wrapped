@@ -104,6 +104,7 @@ a.choice { background: var(--grey); color: var(--ink); text-decoration: none; }
 #sheet h2 { font: 400 34px/1.1 var(--fat); margin-bottom: 14px; }
 #sheet .row + h2 { margin-top: 34px; }
 #sheet p { font-size: 17px; line-height: 1.42; margin-bottom: 20px; text-wrap: pretty; }
+#seen button { font: inherit; font-weight: 700; color: #0065e0; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 #sheet .row { display: flex; gap: 8px; }
 
 .blink { animation: blink 4.6s infinite; transform-origin: 50% 47%; transform-box: view-box; }

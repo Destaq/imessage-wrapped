@@ -28,7 +28,6 @@ function furniture(s: Slide) {
   for (const x of [$("#next"), $("#tools")]) for (const [k, v] of [["--chrome", "#0c0d12"], ["--chromebg", "#e9e9eb"]]) s.id === "first" ? x.style.setProperty(k, v) : x.style.removeProperty(k);
   $("#tools").style.color = "var(--chrome)";
   $("#tools").style.visibility = s.id === "hello" || (state.shared && at === deck.length - 1) ? "hidden" : "";
-  closeShare();
   $("#progress").innerHTML = deck.map((x, i) => `<button type="button" aria-label="Slide ${i + 1}" ${i === at ? 'aria-current="true"' : ""} class="${i === at ? "now" : i < at ? "done" : ""}" data-i="${i}"></button>`).join("");
 }
 
@@ -43,7 +42,7 @@ async function go(i: number, quick = false) {
   const back = i < at, s = deck[i], old = current, el = build(s), run: Run = busy = { over: false, anims: [], skip() { this.over = true; this.anims.forEach(a => a.finish()); } };
   at = i; current = el; tip.classList.remove("on");
   if (!old || quick || still) {
-    layers.append(el); old?.remove(); furniture(s); begin(el, s); busy = null; return;
+    layers.append(el); old?.remove(); closeShare(); furniture(s); begin(el, s); busy = null; return;
   }
   const reply = back ? null : old.querySelector("[data-go]"), rect = reply?.getBoundingClientRect();
   const b = rect ? { left: rect.left, top: rect.top, w: rect.width, h: rect.height } : box(!back && i % 2 === 1);
@@ -110,7 +109,7 @@ const SCREENS: Record<string, (more?: string) => void> = {
     `<div class="b" style="--i:10;align-self:flex-end;display:flex;gap:12px;transform-origin:100% 100%"><button type="button" class="choice" data-cmd="demo">Try it with made-up texts</button><button type="button" class="choice dark" data-cmd="settings">Open the list</button></div>`])),
   empty: () => say(thread([bubble("them", "there are no texts on this Mac", "b", "--i:1"), bubble("them", "turn on Messages in iCloud, let it sync, then come back", "b", "--i:4"),
     `<button type="button" class="choice b" style="--i:7;align-self:flex-end" data-cmd="demo">Try it with made-up texts</button>`])),
-  move: () => say(thread([bubble("them", "one thing first", "b", "--i:1"), bubble("them", "drag me into your Applications folder, then open me from there", "b", "--i:4"),
+  move: () => say(thread([bubble("them", "one thing first", "b", "--i:1"), bubble("them", "drag me into your Applications folder and i'll open", "b", "--i:4"),
     `<button type="button" class="choice b dark" style="--i:8;align-self:flex-end" data-cmd="apps">Open Applications</button>`])),
   error: m => say(thread([bubble("them", "something went wrong", "b", "--i:1"), m ? `<div class="b" style="--i:4;font:600 21px/1.5 var(--round);background:var(--grey);border-radius:30px;padding:18px 28px;max-width:820px">${esc(m)}</div>` : "",
     `<button type="button" class="choice b dark" style="--i:7;align-self:flex-end" data-cmd="retry">Try again</button>`])),
@@ -139,7 +138,7 @@ document.addEventListener("click", e => {
   else if ("go" in b.dataset || b.id === "next") go(at + 1);
   else if (b.id === "prev") go(at - 1);
   else if ("again" in b.dataset) go(0, true);
-  else if (b.id === "hide") hideNames();
+  else if (b.id === "hide" || "hide" in b.dataset) hideNames();
   else if (b.id === "save" || "save" in b.dataset) shoot("save");
   else if (b.id === "share" || "share" in b.dataset) openShare();
   else if (b.dataset.pic) { closeShare(); shoot(b.dataset.pic); }
@@ -158,18 +157,23 @@ addEventListener("keydown", e => {
   else return;
   e.preventDefault();
 });
+const hideLabel = () => state.hide ? "Show names and photos" : "Hide names and photos";
 function hideNames() {
   state.hide = !state.hide;
-  const h = $("#hide"); if (h) { h.setAttribute("aria-pressed", String(state.hide)); h.textContent = state.hide ? "Show names and photos" : "Hide names and photos"; }
-  redraw();
+  const h = $("#hide"); if (h) { h.setAttribute("aria-pressed", String(state.hide)); h.textContent = hideLabel(); }
+  redraw(); whatTheySee();
 }
 /* ---------- Sharing ---------- */
+function whatTheySee() {
+  if (!$("#seen")) return;     // a shared story has no share box
+  const photos = Object.values(state.data.people).some(p => p.photo);
+  $("#seen span").textContent = state.hide ? "Anyone with the link can watch it. Names and photos are hidden, and your messages aren't in it."
+    : `Anyone with the link can watch it. Your friends' first names${photos ? " and photos" : ""} are in it, your messages aren't.`;
+  $("#seen button").textContent = hideLabel();
+}
 function openShare() {
   if (at < 0) return;
-  const photos = Object.values(state.data.people).some(p => p.photo);
-  $("#seen").textContent = state.hide ? "Anyone with the link can watch it. Names and photos are hidden, and your messages aren't in it."
-    : `Anyone with the link can watch it. Your friends' first names${photos ? " and photos" : ""} are in it, your messages aren't.`;
-  $("#sheet").hidden = false;
+  whatTheySee(); $("#sheet").hidden = false;
 }
 function closeShare() { $("#sheet").hidden = true; }
 async function sendLink(b: HTMLElement, how: string) {

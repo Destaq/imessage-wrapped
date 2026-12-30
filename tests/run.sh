@@ -12,6 +12,7 @@ pids=()
 node tests/edge.cjs & pids+=($!); node tests/flow.cjs "$FX" & pids+=($!); node tests/link.cjs & pids+=($!)
 for i in 0 1 2; do app --selftest "$FX" --shard $i/3 2> /dev/null & pids+=($!); done
 app --selftest "$FX" --clicks 2> /dev/null & pids+=($!)
+tests/open.sh & pids+=($!)
 bad=0; for p in "${pids[@]}"; do wait "$p" || bad=1; done
 [ $bad = 0 ] && echo "All good." || echo "Something failed."
 exit $bad

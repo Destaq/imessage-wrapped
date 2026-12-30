@@ -48,6 +48,8 @@ interface Slide {
 interface Window {
   /** Set by the Mac app only. */
   tellApp?: (message: string) => void;
+  /** A photo as a square AVIF of at most so many bytes, in base64. */
+  shrinkPhoto?: (uri: string, size: number, most: number) => string | Promise<string>;
   DEMO: Year;
   __scale?: number;
   dataLayer: unknown[];

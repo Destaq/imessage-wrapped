@@ -15,7 +15,7 @@ const root = path.resolve(__dirname, ".."), tmp = fs.mkdtempSync(path.join(os.tm
           ${dot(-40, 18, 150, 30, .3)}${dot(520, -8, 210, 30, .3)}${dot(640, 34, 180, 30, .38)}${dot(-60, 380, 170, 30, .34)}${dot(-30, 422, 220, 30, .26)}${dot(690, 372, 130, 30, .3)}
           ${say("them", "drag me onto the folder", "left:70px;top:52px;font-size:50px;padding:17px 36px 22px;--c:#0a7cff;--t:#fff")}
           <svg class="abs" style="left:0;top:0" width="760" height="520" fill="none" stroke="#0c0d12" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="M290 262C340 212 412 210 466 250" stroke-dasharray="1 17"/><path d="M462 212l8 42-41 0"/></svg>
-          ${say("me", "then double-click me in there", "left:auto;right:64px;top:392px;font-size:31px;padding:13px 28px 17px;--c:#0c0d12;--t:#fff")}
+          ${say("them", "then double-click me", "left:70px;top:392px;font-size:31px;padding:13px 28px 17px;--c:#0c0d12;--t:#fff")}
         </div>`;
     });
     await p.evaluate("document.fonts.ready"); await p.waitForTimeout(400);

@@ -27,7 +27,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WebFrameLoadDelegate, 
     private let selfTest = option("--selftest")      // renders every slide to files, never visibly
 
     func applicationDidFinishLaunching(_ note: Notification) {
+        if selfTest == nil { Installed.open { self.begin() } } else { begin() }
+    }
+
+    private func begin() {
+        #if TEST
+        if selfTest == nil {     // tests/open.sh reads this instead of looking at a window
+            let log = NSTemporaryDirectory() + "opened.txt"
+            try? (Installed.outside ? "asks for the drag\n" : "opened \(Bundle.main.bundlePath)\n").write(toFile: log, atomically: true, encoding: .utf8)
+            if Installed.outside { return Installed.watch() } else { exit(0) }
+        }
+        #endif
         let frame = NSRect(x: 0, y: 0, width: 1280, height: 800)
+        let style: NSWindow.StyleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
         web = WebView(frame: frame)
         web.wantsLayer = true
         web.setMaintainsBackForwardList(false)
@@ -45,7 +57,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WebFrameLoadDelegate, 
             // WebKit pauses animation in a window nobody can see, which is exactly where the self-test runs.
             web.setValue(false, forKey: "windowOcclusionDetectionEnabled")
             NSApp.setActivationPolicy(.accessory)   // .prohibited would hide the window and stop animation
-            window = NSWindow(contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false)
+            window = NSWindow(contentRect: frame, styleMask: style, backing: .buffered, defer: false)
             // Fully transparent and beneath the wallpaper: on a display, so animation runs, but never visible.
             window.alphaValue = 0
             window.ignoresMouseEvents = true
@@ -53,7 +65,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WebFrameLoadDelegate, 
         } else {
             NSApp.setActivationPolicy(.regular)
             NSApp.mainMenu = menu()
-            window = NSWindow(contentRect: frame, styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
+            window = NSWindow(contentRect: frame, styleMask: style, backing: .buffered, defer: false)
         }
         window.title = "iMessage Wrapped"
         window.titleVisibility = .hidden
@@ -67,6 +79,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WebFrameLoadDelegate, 
         strip.autoresizingMask = [.width, .minYMargin]
         content.addSubview(strip)
         window.contentView = content
+        // Or macOS moves the page down to make room for the title bar, which leaves a white strip, in saved pictures too.
+        func fill(_ v: NSView) { if let s = v as? NSScrollView { s.automaticallyAdjustsContentInsets = false; s.contentInsets = NSEdgeInsetsZero }; v.subviews.forEach(fill) }
+        fill(web)
         if selfTest == nil {
             window.center()
             window.setFrameAutosaveName("main")
@@ -96,6 +111,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WebFrameLoadDelegate, 
             DispatchQueue.main.async { self?.handle(cmd, m) }
         }
         context.setObject(tell, forKeyedSubscript: "tellApp" as NSString)
+        let shrink: @convention(block) (String, Int, Int) -> String = { Shrink.photo($0, size: $1, most: $2) }
+        context.setObject(shrink, forKeyedSubscript: "shrinkPhoto" as NSString)
     }
 
     private func handle(_ cmd: String, _ m: [String: Any]) {
@@ -139,9 +156,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WebFrameLoadDelegate, 
         switch access() {
         case .missing: show("empty")
         case .denied:
-            // Opened straight from the disk image or Downloads, macOS runs a hidden copy, and permission given to that one would not last.
-            let here = Bundle.main.bundlePath
-            if here.hasPrefix("/Volumes/") || here.contains("/AppTranslocation/") { return show("move") }
+            if Installed.outside { show("move"); return Installed.watch() }
             show("locked")
             waiting = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak self] _ in
                 guard let self, self.access() == .ok else { return }
@@ -270,7 +285,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WebFrameLoadDelegate, 
                 let rate = (Double(self.ask("frames_")) ?? 0) / wait
                 print(id, "\(Int(rate)) frames a second")
                 if rate < 20 { self.problems.append("\(id) is not animating") }
-                try? self.picture(CGRect(x: 0, y: 0, width: 1280, height: 800))?.write(to: folder.appendingPathComponent(id + ".png"))
+                let png = self.picture(CGRect(x: 0, y: 0, width: 1280, height: 800))
+                try? png?.write(to: folder.appendingPathComponent(id + ".png"))
+                let top = png.flatMap(NSBitmapImageRep.init(data:))?.colorAt(x: 1280, y: 2)?.usingColorSpace(.deviceRGB)
+                let white = top.map { min($0.redComponent, $0.greenComponent, $0.blueComponent) > 0.995 } ?? true
+                if white, self.ask("getComputedStyle(current).backgroundColor") != "rgb(255, 255, 255)" { self.problems.append("\(id) has a white strip on top") }
                 next(i + 1)
             }
         }

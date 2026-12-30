@@ -100,3 +100,18 @@ function unpackPhotos(bytes: Uint8Array, count: number, size: number, coarse: nu
     return "data:image/bmp;base64," + btoa(s);
   });
 }
+
+/* The app packs photos as AVIF, which stays sharp at a fraction of the size. Every file it writes starts with the same bytes, so a link leaves them out. */
+const AVIF = "AAAAIGZ0eXBhdmlmAAAAAE1pUHJhdmlmbWlhZm1pZjEAAAEhbWV0YQAAAAAAAAAhaGRscgAAAAAAAAAAcGljdAAAAAAAAAAAAAAAAAAAAAAkZGluZgAAABxkcmVmAAAAAAAAAAEAAAAMdXJsIAAAAAEAAAAOcGl0bQAAAAAAAQAAACNpaW5mAAAAAAABAAAAFWluZmUCAAAAAAEAAGF2MDEAAAAAgWlwcnAAAABgaXBjbwAAABNjb2xybmNseAACAAIABoAAAAAMY2xsaQDLAEAAAAAUaXNwZQAAAAAAAAAAAAAAAAAAAAlpcm90AAAAABBwaXhpAAAAAAMICAgAAAAMYXYxQ4EADAAAAAAZaXBtYQAAAAAAAAABAAEGgQIDBYaEAAAAHmlsb2MAAAAARAAAAQABAAAAAQAAAVEAAAAAAAAAAW1kYXQAAAAAAAAAAA==";
+function avif(body: Uint8Array, size: number) {
+  const head = Uint8Array.from(atob(AVIF), c => c.charCodeAt(0)), n = head.length, out = new Uint8Array(n + body.length), at = AVIF_SIZE;
+  out.set(head); out.set(body, n); const v = new DataView(out.buffer);
+  v.setUint32(at, size); v.setUint32(at + 4, size); v.setUint32(n - 20, body.length); v.setUint32(n - 4, body.length + 16);
+  return out;
+}
+const AVIF_SIZE = 221;
+/** The part of a photo a link carries: its side and its own bytes, or all of them if this macOS writes files differently. */
+function avifBody(file: Uint8Array) {
+  const n = atob(AVIF).length, side = new DataView(file.buffer).getUint32(AVIF_SIZE), body = file.slice(n), again = avif(body, side);
+  return again.length === file.length && again.every((b, i) => b === file[i]) ? { side, body } : { side: 0, body: file };
+}
