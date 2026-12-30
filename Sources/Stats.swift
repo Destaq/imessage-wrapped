@@ -44,12 +44,11 @@ extension Library {
         let first = dayNumber(year, 1, 1), length = dayNumber(year + 1, 1, 1) - first
         var clock = LocalClock()
         let today = clock.read(Date().timeIntervalSince1970).day
-        let elapsed = max(1, min(length, today - first + 1))
+        var elapsed = max(1, min(length, today - first + 1))
 
         let robots = messages.filter { $0.year == year && chats[$0.chat].automated }
         let all = messages.filter { $0.year == year && !chats[$0.chat].automated }
         let taps = tapbacks.filter { $0.year == year && !chats[$0.chat].automated }
-        let previous = messages.lazy.filter { $0.year == year - 1 && !self.chats[$0.chat].automated }.count
 
         // One pass over the year.
         var sent = 0, received = 0, sentWords = 0
@@ -62,7 +61,7 @@ extension Library {
         var emoji: [String: Int] = [:], theirEmoji: [String: Int] = [:]
         var emojiMessages = 0
         var personEmoji: [Int: [String: Int]] = [:]
-        var myWords: [String: Int] = [:], theirWords: [String: Int] = [:]
+        var myWords: [String: Int] = [:], wordDays: [String: (days: Int, last: Int)] = [:], theirWords: [String: Int] = [:]
         var laughMine: [String: Int] = [:], laughTheirs: [String: Int] = [:]
         var facts: [String: Int] = [:]
         var longest = (words: 0, chat: -1)
@@ -78,6 +77,13 @@ extension Library {
         let love = regex(#"\b(love (you|u|ya)|ily|ilysm|miluju t[eě]|miluji t[eě])\b"#)
         let thanks = regex(#"\b(thanks|thank you|thx|ty|tysm|díky|diky|děkuju|dekuju|děkuji)\b"#)
         let url = regex(#"(https?://|www\.)\S+"#)
+
+        // Today only counts once it has a message: just after midnight it is not a day off.
+        if elapsed > 1, first + elapsed - 1 == today, !all.contains(where: { $0.day == today }) { elapsed -= 1 }
+        // Last year up to the same day, and the day this Mac's history begins.
+        let lastYear = dayNumber(year - 1, 1, 1), soFar = elapsed >= length ? first : lastYear + elapsed
+        let previous = messages.lazy.filter { $0.year == year - 1 && $0.day < soFar && !self.chats[$0.chat].automated }.count
+        let begins = messages.lazy.filter { !self.chats[$0.chat].automated }.map(\.day).min() ?? first
 
         for m in all {
             let d = m.day - first
@@ -108,7 +114,10 @@ extension Library {
                 words += 1
                 let k = w.lowercased().replacingOccurrences(of: "’", with: "'")
                 guard k.count >= 3, k.count <= 18, !k.contains(where: \.isNumber), k.contains(where: \.isLetter) else { return }
-                if m.me { myWords[k, default: 0] += 1 } else { theirWords[k, default: 0] += 1 }
+                if m.me {
+                    myWords[k, default: 0] += 1
+                    if let seen = wordDays[k] { if seen.last != d { wordDays[k] = (seen.days + 1, d) } } else { wordDays[k] = (1, d) }
+                } else { theirWords[k, default: 0] += 1 }
             }
             for ch in text {
                 if m.me, ch.isASCII, ch.isLetter { letters[Character(ch.lowercased()), default: 0] += 1 }
@@ -181,7 +190,7 @@ extension Library {
             if mine.count >= 5, let v = median(mine) { j["mine"] = v }
             if theirs.count >= 5, let v = median(theirs) { j["theirs"] = v }
             if let e = personEmoji[p]?.max(by: { ($0.value, $1.key) < ($1.value, $0.key) }), e.value >= 3 { j["emoji"] = e.key }
-            if earlier[p] == nil, let f = list.first { j["since"] = dateName(f.day) }
+            if earlier[p] == nil, let f = list.first, f.day > begins + 60 { j["since"] = dateName(f.day) }
             ranked.append((p, s + r, j))
         }
         ranked.sort { ($0.total, $1.person) > ($1.total, $0.person) }
@@ -251,25 +260,25 @@ extension Library {
                           "icons": hit.value.map { $0.kind < 6 ? icons[$0.kind] : ($0.emoji ?? "👍") }]
         }
 
-        // Words you use far more than the people texting you. Filler cancels out in any language.
+        // Words you use far more than the people texting you, on enough different days to be a habit.
+        // x compares shares: how much of your writing the word is, against how much of theirs.
         let myTotal = Double(max(1, myWords.values.reduce(0, +))), theirTotal = Double(max(1, theirWords.values.reduce(0, +)))
         let names = Set(people.flatMap { $0.name.lowercased().components(separatedBy: " ") })
-        let floor = max(4, sent / 2500)
-        let signature = myWords.filter { $0.value >= floor && !names.contains($0.key) }
-            .map { w, n -> (String, Int, Double, Double) in
-                let t = Double(theirWords[w] ?? 0)
-                let pm = (Double(n) + 0.5) / myTotal, pt = (t + 0.5) / theirTotal
-                let z = log(pm / pt) / sqrt(1 / (Double(n) + 0.5) + 1 / (t + 0.5))
-                return (w, n, z, pm / pt)
-            }
-            .filter { $0.2 > 1.6 && $0.3 > 1.3 }.sorted { ($0.2, $1.0) > ($1.2, $0.0) }.prefix(9)
+        let floor = max(4, sent / 2500), habit = max(3, days.filter { $0 > 0 }.count / 40)
+        var habits: [(w: String, n: Int, x: Double, score: Double)] = []
+        for (w, n) in myWords where n >= floor && wordDays[w]!.days >= habit && !names.contains(w) && !everyday.contains(w) {
+            let mine = Double(n) + 0.5, theirs = Double(theirWords[w] ?? 0) + 0.5
+            let x = (mine / myTotal) / (theirs / theirTotal), sure = log(x) / (1 / mine + 1 / theirs).squareRoot()
+            if x > 1.3, sure > 2 { habits.append((w, n, x, log(min(x, 12)) * log(Double(n)))) }     // a word nobody else uses does not win on that alone
+        }
+        let signature = habits.sorted { ($0.score, $1.w) > ($1.score, $0.w) }.prefix(8)
 
         // Calendar highlights.
         let loud = days.indices.max { (days[$0], $1) < (days[$1], $0) } ?? 0
         var busiest: [String: Any] = ["index": loud, "date": dateName(first + loud), "n": days[loud]]
         if let p = leader(dayPeople[loud] ?? [:], 1) { busiest["with"] = p }
         var quietRun = 0, quietBest = 0, quietEnd = 0
-        for d in 0..<elapsed {
+        for d in min(elapsed, max(0, begins - first))..<elapsed {
             quietRun = days[d] == 0 ? quietRun + 1 : 0
             if quietRun > quietBest { quietBest = quietRun; quietEnd = d }
         }
@@ -318,12 +327,12 @@ extension Library {
             "letters": Dictionary(uniqueKeysWithValues: letters.map { (String($0), $1) }),
             "days": days, "activeDays": days.lazy.filter { $0 > 0 }.count,
             "hours": hours, "week": week, "busiest": busiest, "quiet": quiet, "night": night,
-            "peopleCount": direct.count, "groupCount": groups.count,
+            "peopleCount": direct.count, "groupTotal": groups.reduce(0) { $0 + $1.value.count }, "groupCount": groups.count,
             "top": top, "iStart": iStart, "theyStart": theyStart, "startRows": startRows,
             "groups": groupRows, "groupSent": groupSent, "tap": tap,
             "emoji": Self.rank(emoji, 80), "emojiKinds": emoji.count, "emojiTotal": emoji.values.reduce(0, +), "theirEmoji": Self.rank(theirEmoji, 5),
             "laughMine": Self.rank(laughMine, 10), "laughTheirs": Self.rank(laughTheirs, 10),
-            "signature": signature.map { ["w": $0.0, "n": $0.1, "x": min(99, $0.3)] },
+            "signature": signature.map { ["w": $0.w, "n": $0.n, "x": min(99, $0.x)] },
             "facts": facts, "longestWords": longest.words,
             "traits": traits.map { ["id": $0.0, "score": $0.1] },
         ]
@@ -346,3 +355,21 @@ extension Library {
         d.sorted { ($0.value, $1.key) > ($1.value, $0.key) }.prefix(n).map { ["k": $0.key, "n": $0.value] }
     }
 }
+
+/// Words everyone uses all day, so they say nothing about anyone. "Dont" counts as "don't".
+private let everyday = Set("""
+the and for you are was that this with have not but what your its it's from they will just can all one out get got has had him her she his now when
+there then than them been too how who did don't i'm about after again also always another any anything around ask away back bad because before being
+best better between big bit both bring buy call came can't cannot come coming could couldn't day days didn't does doesn't doing done down during each
+either else end enough even ever every everyone everything far few find first friend getting give goes going gone good great guess happy hasn't
+haven't he'd he'll he's hear help here hers hope hour hours how's i'd i'll i've idea into isn't it'd it'll itself job keep kind knew know last late
+later least leave left less let let's like little long look looking lot love made make makes making many may maybe mean might mine minute month more
+morning most much must myself need needs never new next nice night nothing off often old only open other our over own part people person place please
+pretty probably put quite rather read real really right said same saw say saying see seen send sent should shouldn't show since some someone something
+soon sorry start started still stuff such sure take talk tell thank thanks that'll that's their there's these they'd they'll they're they've thing
+things think third those though thought three through time times today together told tomorrow tonight took try trying two under until upon use used
+very wait want wanted wants wasn't way we'd we'll we're we've week weekend well went were weren't what's where where's which while who's why without
+won't work working would wouldn't yeah year years yes yesterday yet you'd you'll you're you've yours yourself ale ani asi aby bude budu bych byl byla bylo
+být což dnes dobře ještě jak jako jen jestli jsem jsi jsme jsou jste když kde který mám máš mně moc může můžu nebo není nic pak pro proto protože tak
+taky tady tam teď tím toho tom tomu vám více však zase zítra
+""".split(whereSeparator: \.isWhitespace).flatMap { [String($0), $0.replacingOccurrences(of: "'", with: "")] })

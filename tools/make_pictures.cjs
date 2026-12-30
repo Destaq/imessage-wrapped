@@ -17,11 +17,12 @@ const NAMES = { heat: "heat", days: "days", five: "people", dial: "dial", emoji:
   }
   if (want !== "stills") {
     fs.mkdirSync(root + "/site/media", { recursive: true });
-    const FPS = 30, open = async scale => { const p = await b.newPage({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: scale }); p.on("pageerror", e => console.log("ERROR", e.message)); await p.goto(`file://${root}/tools/preview.html`); await p.evaluate("document.fonts.load('20px Bagel')"); await p.waitForTimeout(400); return p; };
+    const FPS = 25, open = async scale => { const p = await b.newPage({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: scale }); p.on("pageerror", e => console.log("ERROR", e.message)); await p.goto(`file://${root}/tools/preview.html`); await p.evaluate("document.fonts.load('20px Bagel')"); await p.waitForTimeout(400); return p; };
     const still = await open(1), n = Math.round(await still.evaluate("LEN") * FPS); await still.screenshot({ path: root + "/site/media/preview.png" });
     let next = 0;
     await Promise.all([...Array(5)].map(async () => { const p = await open(1); for (let i; (i = next++) < n;) { await p.evaluate(t => render(t), i / FPS); await p.screenshot({ path: `${tmp}/f${String(i).padStart(4, "0")}.png` }); } }));
-    run("ffmpeg", ["-loglevel", "error", "-y", "-framerate", String(FPS), "-i", tmp + "/f%04d.png", "-c:v", "libx264", "-preset", "slow", "-crf", "20", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-an", root + "/site/media/preview.mp4"]);
+    // Messages downloads the whole video before it shows the preview, so it has to be small.
+    run("ffmpeg", ["-loglevel", "error", "-y", "-framerate", String(FPS), "-i", tmp + "/f%04d.png", "-vf", "scale=800:-2:flags=lanczos", "-c:v", "libx264", "-preset", "veryslow", "-tune", "animation", "-crf", "30", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-an", root + "/site/media/preview.mp4"]);
     run("ffmpeg", ["-loglevel", "error", "-y", "-i", root + "/site/media/preview.mp4", "-vf", "fps=2,scale=400:-1,tile=5x4", "-frames:v", "1", process.env.SHEET || tmp + "/sheet.png"]);
   }
   await b.close(); fs.rmSync(tmp, { recursive: true });

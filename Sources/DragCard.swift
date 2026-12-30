@@ -35,9 +35,20 @@ final class DragCard: NSPanel {
 }
 
 final class DraggableIcon: NSImageView, NSDraggingSource {
+    /// macOS runs a downloaded app from a hidden copy that disappears later, so hand over the one in the download window.
+    static let app: URL = {
+        guard Bundle.main.bundlePath.contains("/AppTranslocation/") else { return Bundle.main.bundleURL }
+        #if TEST
+        let disks = ["iMessage Wrapped Test"]
+        #else
+        let disks = ["iMessage Wrapped", "iMessage Wrapped 1", "iMessage Wrapped 2"]     // numbered when it was downloaded twice
+        #endif
+        let shown = disks.map { URL(fileURLWithPath: "/Volumes/\($0)/\(Bundle.main.bundleURL.lastPathComponent)") }
+        return shown.last { FileManager.default.fileExists(atPath: $0.path) } ?? Bundle.main.bundleURL
+    }()
     /// What System Settings receives: the app itself.
     func item() -> NSDraggingItem {
-        let item = NSDraggingItem(pasteboardWriter: Bundle.main.bundleURL as NSURL)
+        let item = NSDraggingItem(pasteboardWriter: Self.app as NSURL)
         item.setDraggingFrame(bounds, contents: image)
         return item
     }

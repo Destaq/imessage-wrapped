@@ -27,15 +27,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WebFrameLoadDelegate, 
     private let selfTest = option("--selftest")      // renders every slide to files, never visibly
 
     func applicationDidFinishLaunching(_ note: Notification) {
-        if selfTest == nil { Installed.open { self.begin() } } else { begin() }
-    }
-
-    private func begin() {
         #if TEST
         if selfTest == nil {     // tests/open.sh reads this instead of looking at a window
-            let log = NSTemporaryDirectory() + "opened.txt"
-            try? (Installed.outside ? "asks for the drag\n" : "opened \(Bundle.main.bundlePath)\n").write(toFile: log, atomically: true, encoding: .utf8)
-            if Installed.outside { return Installed.watch() } else { exit(0) }
+            try? "runs \(Bundle.main.bundlePath)\ncard \(DraggableIcon.app.path)\n".write(toFile: NSTemporaryDirectory() + "opened.txt", atomically: true, encoding: .utf8)
+            exit(0)
         }
         #endif
         let frame = NSRect(x: 0, y: 0, width: 1280, height: 800)
@@ -111,8 +106,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WebFrameLoadDelegate, 
             DispatchQueue.main.async { self?.handle(cmd, m) }
         }
         context.setObject(tell, forKeyedSubscript: "tellApp" as NSString)
-        let shrink: @convention(block) (String, Int, Int) -> String = { Shrink.photo($0, size: $1, most: $2) }
-        context.setObject(shrink, forKeyedSubscript: "shrinkPhoto" as NSString)
     }
 
     private func handle(_ cmd: String, _ m: [String: Any]) {
@@ -127,7 +120,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WebFrameLoadDelegate, 
         case "clock": openSettings()
         case "shoot": shoot(m)
         case "link": link(m)
-        case "apps": NSWorkspace.shared.open(URL(fileURLWithPath: "/Applications"))
         case "oops": problems.append("\(m["where"] ?? ""): \(m["what"] ?? "")")
         default: break
         }
@@ -156,7 +148,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WebFrameLoadDelegate, 
         switch access() {
         case .missing: show("empty")
         case .denied:
-            if Installed.outside { show("move"); return Installed.watch() }
             show("locked")
             waiting = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak self] _ in
                 guard let self, self.access() == .ok else { return }
@@ -170,10 +161,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WebFrameLoadDelegate, 
                     lib.report["milliseconds to read"] = Int(Date().timeIntervalSince(t0) * 1000)
                     DispatchQueue.main.async {
                         self.library = lib; self.cache = [:]
-                        self.years = lib.years.filter { (lib.report["year \($0)"] ?? 0) >= 40 }
+                        self.years = lib.years.filter { (lib.report["people in \($0)"] ?? 0) >= 40 }
                         guard var y = self.years.first else { self.show("empty"); return }
                         // In January, last year is the one worth wrapping.
-                        let now = Calendar.current.dateComponents([.year, .month], from: Date())
+                        let now = Calendar(identifier: .gregorian).dateComponents([.year, .month], from: Date())
                         if y == now.year, now.month == 1, self.years.count > 1 { y = self.years[1] }
                         self.play(self.year.flatMap { self.years.contains($0) ? $0 : nil } ?? y)
                     }
@@ -212,12 +203,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WebFrameLoadDelegate, 
     }
 
     private func demo() {
-        waiting?.invalidate(); waiting = nil
-        card?.close(); card = nil
+        card?.close(); card = nil     // the check for permission goes on, and takes over once it is given
         guard let url = Bundle.main.url(forResource: "demo", withExtension: "js", subdirectory: "web"),
               let text = try? String(contentsOf: url, encoding: .utf8), let a = text.range(of: "window.DEMO = ")?.upperBound,
               let b = text.lastIndex(of: ";") else { return }
-        call("app.play", String(text[a..<b]), [2026])
+        call("app.play", String(text[a..<b]), [2026], "", true)
     }
 
     // MARK: Pictures

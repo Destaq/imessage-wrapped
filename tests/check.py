@@ -10,7 +10,7 @@ def same(name, a, b):
     bad += not ok
     print("ok  " if ok else "FAIL", name, a if ok else f"app={a} expected={b}")
 same("sent", s["sent"], t["sent"]); same("received", s["received"], t["received"])
-same("last year", s["previous"], 901)
+same("last year, up to the same day", s["previous"], 901 if date.today().year > 2026 else 900)
 same("days", {(date(2026,1,1)+timedelta(i)).isoformat(): n for i, n in enumerate(s["days"]) if n} == t["days"], True)
 same("hours", s["hours"], t["hours"])
 same("week grid", sum(map(sum, s["week"])), t["sent"] + t["received"])
@@ -23,4 +23,9 @@ same("robots", s["facts"]["robots"], t["robots"]); same("codes", s["facts"]["cod
 same("tapbacks given", s["tap"]["givenTotal"], t["given"]); same("tapbacks got", s["tap"]["gotTotal"], t["got"])
 same("groups", s["groupCount"], 4); same("greatest hit", s["tap"]["hit"]["n"], 6)
 same("group split over two rows", s["groups"][0]["name"], "dumpling committee")
+theirs, mine = t["words"]; share = sum(theirs.values()) / sum(mine.values())
+for e in s["signature"]:
+    x = min(99, (mine[e["w"]] + .5) / (theirs.get(e["w"], 0) + .5) * share)
+    same(f"says {e['w']} {e['n']} times, {e['x']:.1f} times as often", (e["n"], abs(e["x"] / x - 1) < .04), (mine[e["w"]], True))
+same("enough habits for the words slide", len(s["signature"]) == 8, True)
 sys.exit(bad > 0)

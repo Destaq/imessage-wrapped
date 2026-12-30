@@ -1,26 +1,16 @@
 #!/bin/bash
-# Opens the test app from a disk image, before and after it is in Applications. No window appears: see `begin` in App.swift.
+# Opens the test app from a disk image marked as downloaded, the way people do. No window appears: see `applicationDidFinishLaunching` in App.swift.
 set -uo pipefail
 cd "$(dirname "$0")/.."
-APP=Test.noindex.app THERE=/Applications/Test.noindex.app TMP=$(mktemp -d)
+APP=Test.noindex.app TMP=$(mktemp -d) DISK="/Volumes/iMessage Wrapped Test"
 LOG=~/Library/Containers/com.simonilincev.imessage-wrapped.test/Data/tmp/opened.txt
-[ -e "$THERE" ] && { echo "$THERE is already there"; exit 1; }
-end() { pkill -f "/Volumes/iMessage Wrapped Test/$APP"; hdiutil detach -quiet -force "/Volumes/iMessage Wrapped Test"; rm -rf "$THERE" "$TMP" "$LOG"; }
-trap end EXIT
+trap 'hdiutil detach -quiet -force "$DISK"; rm -rf "$TMP" "$LOG"' EXIT
 mkdir "$TMP/image" && ditto "$APP" "$TMP/image/$APP"
+# 00c3 is what a download carries once its owner has pressed Open, so macOS runs it from a hidden copy without asking anything.
+xattr -w com.apple.quarantine "00c3;$(printf %x "$(date +%s)");Test;" "$TMP/image/$APP"
 hdiutil create -quiet -volname "iMessage Wrapped Test" -srcfolder "$TMP/image" -fs HFS+ "$TMP/t.dmg" && hdiutil attach -quiet -nobrowse -readonly "$TMP/t.dmg" || exit 1
-said() { for _ in $(seq 1 24); do grep -qx "$1" "$LOG" 2> /dev/null && return 0; sleep .5; done; return 1; }
-gone() { for _ in $(seq 1 12); do pgrep -f "/Volumes/iMessage Wrapped Test/$APP" > /dev/null || return 0; sleep .5; done; return 1; }
-rm -f "$LOG"; bad=0
-check() { if "${@:2}"; then echo "ok   $1"; else echo "BAD  $1"; bad=1; fi; }
-open -gjn "/Volumes/iMessage Wrapped Test/$APP"
-check "opened too early, it asks to be dragged" said "asks for the drag"
-ditto "$APP" "$THERE"
-check "after the drag, the installed copy opens by itself" said "opened $THERE"
-check "the copy in the download window quits" gone
-rm -f "$LOG"; sleep 10
-open -gjn "/Volumes/iMessage Wrapped Test/$APP"
-check "double-clicked in the download window, the installed copy opens" said "opened $THERE"
-check "it never asks for the drag then" bash -c "! grep -q asks '$LOG'"
-check "the copy in the download window quits again" gone
-exit $bad
+rm -f "$LOG"; open -gjn "$DISK/$APP"
+for _ in $(seq 1 40); do [ -s "$LOG" ] && break; sleep .5; done
+cat "$LOG"
+grep -q "^runs .*/AppTranslocation/" "$LOG" || { echo "BAD  macOS did not treat it as a download"; exit 1; }
+grep -qx "card $DISK/$APP" "$LOG" && echo "ok   the card carries the app from the download window" || { echo "BAD  the card carries something else"; exit 1; }

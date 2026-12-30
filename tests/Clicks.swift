@@ -50,9 +50,9 @@ enum Clicks {
             check("macOS offers places to send it", !seen(file).isEmpty, seen(file))
         }
         then { press("#share"); press("[data-link=copy]") }
-        then { check("Copy link copies a story link", copied.hasPrefix("https://messages.simonilincev.com/s#"), "\(copied.count) characters") }
-        then { hours = copied; check("Photos in the link are sharp", js("(Object.values(unpackStory(`\(copied.split(separator: "#").last ?? "")`).people).find(p => p.photo) || {}).photo.slice(0, 15)") == "data:image/avif"); press("[data-hide]"); check("The share box hides names and stays open", js("document.querySelector('#seen').textContent").contains("photos are hidden") && js("document.querySelector('#sheet').hidden") == "false"); press("[data-link=copy]") }
-        then { check("Hidden names and photos stay out of the link", copied.count < 1700 && hours.count > copied.count + 2000, "\(copied.count) characters, \(hours.count) with friends"); press("[data-close]"); press("#hide"); press("#share"); press("[data-link=copy]") }
+        then { check("Copy link copies a story link", copied.hasPrefix("https://messages.simonilincev.com/s#"), "\(copied.count) characters"); check("Messages sees one whole link", (try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue))?.firstMatch(in: copied, range: NSRange(copied.startIndex..., in: copied))?.range.length == copied.utf16.count) }
+        then { hours = copied; check("Friends in the link have letters, not photos", js("(p => p[0].letters.length > 0 && !p.some(x => x.photo))(Object.values(unpackStory(`\(copied.split(separator: "#").last ?? "")`).people))") == "true"); press("[data-hide]"); check("The share box hides names and stays open", js("document.querySelector('#seen').textContent").contains("Names are hidden") && js("document.querySelector('#sheet').hidden") == "false"); press("[data-link=copy]") }
+        then { check("Hidden names stay out of the link", copied.count < 1700 && hours.count > copied.count && hours.count < 2200, "\(copied.count) characters, \(hours.count) with friends"); press("[data-close]"); press("#hide"); press("#share"); press("[data-link=copy]") }
         then { press("[data-link=share]") }
         then { let u = shared.last as? URL; check("Send link hands over the same link", u?.absoluteString == copied); check("macOS offers places to send it", !seen(u).isEmpty, seen(u)); press("[data-close]") }
         then { press(".zone button") }
@@ -65,7 +65,7 @@ enum Clicks {
         }
         for _ in 0..<5 { then {} }   // reading a year again takes a moment on a busy Mac
         then {
-            check("picking a city redoes the story", js("state.city") == "Honolulu" && js("state.data.hours") != hours, js("state.city")); Clock.chosen = nil
+            check("picking a city redoes the story", js("state.city") == "Honolulu" && js("state.data.hours") != hours, js("state.city")); check("and comes back to the same slide", js("deck[at] && deck[at].id") == "dial", js("deck[at] && deck[at].id")); Clock.chosen = nil
         }
         next()
     }

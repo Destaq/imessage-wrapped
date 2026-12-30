@@ -246,6 +246,7 @@ final class Library {
         note("automated chats", chats.filter(\.automated).count)
         for m in messages {
             note("year \(m.year)")
+            if !chats[m.chat].automated { note("people in \(m.year)") }
             note(["iMessage", "SMS", "RCS"][m.service])
         }
         nameEverything()

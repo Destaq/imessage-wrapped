@@ -34,8 +34,8 @@ slide({
       <div style="background:#fff;color:#0a7cff" data-w="${d.sent}">${n0(d.sent)} from ${my("you", "me")}</div>
       <div style="background:#e9e9eb;color:#0c0d12;justify-content:flex-end" data-w="${d.received}">${n0(d.received)} to ${my("you", "me")}</div>
     </div>
-    <div class="abs p r" style="left:80px;top:634px;width:1120px;font-size:30px;--i:5">That's ${n0(day)} a day${vs !== null && Math.abs(vs) >= .03 && Math.abs(vs) < 9 ? `, ${pct(Math.abs(vs))} ${vs > 0 ? "more" : "fewer"} than ${d.year - 1}` : ""}.
-      ${my("You", "I")} traded them with ${plural(d.peopleCount, "person", "people")}${d.groupCount ? ` and ${plural(d.groupCount, "group chat")}` : ""}.</div>`;
+    <div class="abs p r" style="left:80px;top:634px;width:1120px;font-size:30px;--i:5">${day >= .5 ? `That's ${n0(day)} a day${vs !== null && Math.abs(vs) >= .03 && Math.abs(vs) < 9 ? `, ${pct(Math.abs(vs))} ${vs > 0 ? "more" : "fewer"} than ${d.year - 1}` : ""}.` : ""}
+      ${my("You", "I")} traded them ${[d.peopleCount && `with ${plural(d.peopleCount, "person", "people")}`, d.groupCount && `in ${plural(d.groupCount, "group chat")}`].filter(Boolean).join(" and ")}.</div>`;
   },
   start(el, d) {
     const big = $("#big", el); fit(big, 1120, 330); countUp(big, d.sent + d.received, 2000);
@@ -62,7 +62,7 @@ slide({
 /* ---------- Keyboard ---------- */
 const BOOKS: [string, number][] = [["The Great Gatsby", 47000], ["The Hobbit", 95000], ["Pride and Prejudice", 122000], ["Moby-Dick", 206000], ["War and Peace", 587000]];
 slide({
-  id: "keys", bg: "#cfd3da", fg: "#0c0d12", when: d => d.sentWords > 200,
+  id: "keys", bg: "#cfd3da", fg: "#0c0d12", when: d => d.sentWords > 200 && sum(Object.values(d.letters)) > d.sentWords,     // other alphabets have no keys here
   html: d => {
     const most = Math.max(...Object.values(d.letters)), rows = ["qwertyuiop", "asdfghjkl", "zxcvbnm"];
     const book = [...BOOKS].reverse().find(b => b[1] <= d.sentWords) || BOOKS[0], x = d.sentWords / book[1];
@@ -80,18 +80,22 @@ slide({
 });
 
 /* ---------- Signature words ---------- */
-const PLAIN = new Set("the and for you are was that this with have not but what your its it's from they will just can all one out get got has had him her she his now when there then than them been too how who did don't i'm".split(" "));
-const signature = (d: Year) => d.signature.filter(w => !PLAIN.has(w.w)).slice(0, 8);
+const signature = (d: Year) => d.signature.slice(0, 8).sort((a, b) => b.x - a.x);
+const times = (x: number) => x >= 20 ? "20×+" : `${x < 10 ? x.toFixed(1).replace(".0", "") : n0(x)}×`;
 slide({
   id: "words", bg: "#ff8f1f", fg: "#0c0d12", when: d => signature(d).length >= 3,
   html: d => {
     const w = signature(d), a = w[0], size = [212, 138, 122, 96, 84, 74, 66, 58];
     return `
     <div class="abs p r" style="left:80px;top:104px;width:900px;font-size:30px"><b>Words that give ${my("you", "me")} away.</b></div>
-    <div class="abs h" style="left:76px;right:70px;top:196px;height:430px;display:flex;flex-wrap:wrap;align-content:center;align-items:baseline;gap:18px 44px">
-      ${w.map((x, i) => `<span class="word r" style="font-size:${size[i] * Math.min(1, 10 / x.w.length)}px;color:${i === 0 ? "#fff" : "#0c0d12"};--i:${i + 2}">${esc(x.w)}<small>${n0(x.n)}</small></span>`).join("")}
+    <div class="abs h" id="said" style="left:76px;right:70px;top:176px;height:440px;display:flex;flex-wrap:wrap;align-content:center;align-items:baseline;gap:18px 44px">
+      ${w.map((x, i) => `<span class="word r" style="font-size:calc(${size[i] * Math.min(1, 10 / x.w.length)}px * var(--k, 1));color:${i === 0 ? "#fff" : "#0c0d12"};--i:${i + 2}"><span class="pop">${esc(x.w)}<small><i>${times(x.x)}</i><u>${n0(x.n)}<br>times</u></small></span></span>`).join("")}
     </div>
-    <div class="abs p r" style="left:80px;bottom:78px;width:940px;--i:12">${my("You", "I")} say <b>${esc(a.w)}</b> ${a.x >= 20 ? "constantly. They almost never do." : `${a.x < 10 ? a.x.toFixed(1).replace(".0", "") : n0(a.x)} times as often as they do.`}</div>`;
+    <div class="abs p r" style="left:80px;bottom:78px;width:940px;--i:12">${my("You", "I")} say <b>${esc(a.w)}</b> ${a.x >= 20 ? `constantly. ${my("Your", "My")} friends almost never do.` : `${times(a.x).slice(0, -1)} times as often as ${my("your", "my")} friends do.`}</div>`;
+  },
+  start(el) {
+    const box = $("#said", el), all = $$(".word", el), last = all[all.length - 1];
+    for (let k = 1; k > .5 && last.offsetTop + last.offsetHeight - all[0].offsetTop > box.clientHeight; k -= .04) box.style.setProperty("--k", String(k));
   },
 });
 
@@ -174,7 +178,7 @@ slide({
     }).join("")).join("");
     return `
     <div class="abs h r" style="left:80px;top:96px;width:1120px;font-size:78px">${DAYS[hd]}, ${hourName(hh)}.</div>
-    <div class="abs p r" style="left:80px;top:184px;width:1120px;--i:1">The hour ${my("your", "my")} phone buzzes most: ${n0(max)} texts this year. ${DAYS[quietDay]} is ${my("your", "my")} quietest day.</div>
+    <div class="abs p r" style="left:80px;top:184px;width:1120px;--i:1">The hour ${my("your", "my")} phone buzzes most: ${n0(max)} texts in ${d.year}. ${DAYS[quietDay]} is ${my("your", "my")} quietest day.</div>
     <svg class="abs" style="left:0;top:0" width="1280" height="800">
       ${DAYS.map((n, i) => `<text x="${X - 16}" y="${Y + i * ch + 31}" text-anchor="end" font-size="17" fill="${i === hd ? "#d1185b" : "#41597a"}">${n.slice(0, 3)}</text>
         <rect class="grow" style="--i:${i + 6};transform-box:fill-box" x="${X + 24 * cw + 8}" y="${Y + i * ch + 14}" width="${dayTotals[i] / topDay * 58}" height="22" rx="11" fill="${i === hd ? "#ff4d8d" : "#0a7cff"}" ${tipAttr(`${n}s: ${plural(dayTotals[i], "text")}`)}/>`).join("")}
@@ -312,7 +316,7 @@ slide({
 
 /* ---------- Reply time: dumbbells on a log axis ---------- */
 slide({
-  id: "reply", bg: "#30d15b", fg: "#0c0d12", when: d => d.replyMine && d.replyTheirs,
+  id: "reply", bg: "#30d15b", fg: "#0c0d12", when: d => d.replyMine && d.replyTheirs && d.top.some(t => t.mine && t.theirs),
   html: d => {
     const rows = d.top.filter(t => t.mine && t.theirs).slice(0, 7), a = d.replyMine, b = d.replyTheirs;
     const vals = rows.flatMap(r => [r.mine, r.theirs]), ticks = [10, 30, 60, 300, 900, 3600, 10800, 43200];
@@ -558,8 +562,8 @@ slide({
     return `
     <div class="abs" id="card" style="left:110px;top:88px;width:1060px;height:606px;background:#fff;border-radius:46px;color:#0c0d12">
       ${B(34, 32, 560, 204, "#0a7cff", "#fff", "me", 1, `${cap(`${(state.hide && !state.shared) || !d.me ? "My" : esc(d.me) + "'s"} ${d.year} in texts`)}<div class="h num" id="pn" style="font-size:134px;line-height:1.05">${n0(d.sent + d.received)}</div>`)}
-      ${B(34, 252, 270, 322, "#ffd426", "#0c0d12", "them", 2, `${cap("My people")}<div style="margin-top:9px">${t.map(x => `<div style="display:flex;align-items:center;gap:11px;margin-bottom:8px">${face(x.id, 40)}<span class="h pp" style="font-size:25px">${nm(x.id)}</span></div>`).join("")}</div>`)}
-      ${B(326, 252, 268, 150, "#ff4d8d", "#fff", "me", 3, `${cap(streak.id !== undefined ? `Streak with ${nm(streak.id)}` : "Longest streak")}<div class="h" style="font-size:54px;margin-top:6px">${plural(streak.streak, "day")}</div>`)}
+      ${B(34, 252, 270, 322, "#ffd426", "#0c0d12", "them", 2, !t.length ? `${cap("Group chats")}<div class="h num" style="font-size:120px;margin-top:60px">${n0(d.groupCount)}</div>` : `${cap("My people")}<div style="margin-top:9px">${t.map(x => `<div style="display:flex;align-items:center;gap:11px;margin-bottom:8px">${face(x.id, 40)}<span class="h pp" style="font-size:25px">${nm(x.id)}</span></div>`).join("")}</div>`)}
+      ${B(326, 252, 268, 150, "#ff4d8d", "#fff", "me", 3, streak.streak < 2 ? `${cap("Loudest day")}<div class="h" style="font-size:${d.busiest.date.length > 8 ? 34 : 48}px;margin-top:10px">${d.busiest.date}</div>` : `${cap(streak.id !== undefined ? `Streak with ${nm(streak.id)}` : "Longest streak")}<div class="h" style="font-size:54px;margin-top:6px">${plural(streak.streak, "day")}</div>`)}
       ${B(326, 420, 268, 154, "#0b1130", "#fff", "me", 4, `${cap("Loudest at")}<div class="h" style="font-size:60px;margin-top:6px">${hourName(peak)}</div>`)}
       ${B(630, 32, 396, 346, look.bg, look.fg, "them", 5, `${cap("My texting type")}<div class="h pt" style="font-size:44px;margin-top:4px">${look.name}</div><div class="abs" style="left:22px;top:92px">${mascot(d.traits[0].id, 344)}</div>`, "overflow:visible;")}
       ${d.emoji.length >= 3 ? B(630, 396, 396, 178, "#ffc4da", "#0c0d12", "them", 6, `${cap("Most used")}<div style="font-size:66px;line-height:1.2;margin-top:12px;display:flex;justify-content:space-between">${d.emoji.slice(0, 4).map(e => `<span>${e.k}</span>`).join("")}</div>`)
@@ -567,7 +571,7 @@ slide({
       <div class="abs" style="left:0;right:0;bottom:7px;text-align:center;font-size:15px;font-weight:700;color:#7a7f8c">messages.simonilincev.com</div>
     </div>
     <div class="abs noshot r" style="left:0;right:0;top:718px;display:flex;justify-content:center;gap:12px;--i:10">
-      ${native ? `<button type="button" class="choice" data-share>Share</button><button type="button" class="choice" data-save>Save image</button>` : state.shared ? `<a class="choice blue" href="/?utm_source=story">Make your own</a>` : `<a class="choice" href="/" target="_top">Make yours</a>`}<button type="button" class="choice" data-again>Watch again</button>
+      ${state.demo ? `<button type="button" class="choice" data-cmd="retry">Use my own texts</button>` : native ? `<button type="button" class="choice" data-share>Share</button><button type="button" class="choice" data-save>Save image</button>` : state.shared ? `<a class="choice blue" href="/?utm_source=story">Make your own</a>` : `<a class="choice" href="/" target="_top">Make yours</a>`}<button type="button" class="choice" data-again>Watch again</button>
     </div>`;
   },
   start(el) { fit($("#pn", el), 500, 134); $$(".pp", el).forEach(x => fit(x, 166, 25)); fit($(".pt", el), 340, 44); },

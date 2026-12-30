@@ -28,9 +28,9 @@ function cards(d: Year) {
   const card = (side: string, bg: string, fg: string, html: string) => list.push(`<section class="card ${side}" style="--c:${bg};--t:${fg}">${html}${TAIL}</section>`);
   const h = (t: string) => `<h2>${t}</h2>`, p = (t: string) => `<p>${t}</p>`, peak = d.hours.indexOf(Math.max(...d.hours));
   let bd = 0, bh = 0; d.week.forEach((r, i) => r.forEach((v, k) => { if (v > d.week[bd][bh]) { bd = i; bh = k; } }));
-  card("me", "#0a7cff", "#fff", `${p(`My ${d.year} in texts`)}<b class="huge" data-fit>${n0(all)}</b><div class="split"><i style="flex:${d.sent || 1}">${n0(d.sent)}<small>from me</small></i><i style="flex:${d.received || 1}">${n0(d.received)}<small>to me</small></i></div>${p(`That's ${n0(all / d.elapsed)} a day.`)}`);
-  card("them", "#fff", "#0c0d12", `${h(`${d.busiest.date} was my loudest day.`)}${dots(d)}${p(`${plural(d.busiest.n, "text")} in one day${d.busiest.with && d.named ? `, mostly ${nm(d.busiest.with.id)}` : ""}.`)}`);
-  card("me", "#0b1130", "#fff", `${h(`I peak at ${hourName(peak)}.`)}${dial(d)}${p(`${n0(d.night)} texts between midnight and 5 AM.`)}`);
+  card("me", "#0a7cff", "#fff", `${p(`My ${d.year} in texts`)}<b class="huge" data-fit>${n0(all)}</b><div class="split"><i style="flex:${d.sent || 1}">${n0(d.sent)}<small>from me</small></i><i style="flex:${d.received || 1}">${n0(d.received)}<small>to me</small></i></div>${all / d.elapsed >= .5 ? p(`That's ${n0(all / d.elapsed)} a day.`) : ""}`);
+  card("them", "#fff", "#0c0d12", `${h(`${d.busiest.date} was my loudest day.`)}${dots(d)}${p(`${plural(d.busiest.n, "text")} in one day${d.busiest.with && d.named && d.busiest.with.n * 2 > d.busiest.n ? `, mostly ${nm(d.busiest.with.id)}` : ""}.`)}`);
+  card("me", "#0b1130", "#fff", `${h(`I peak at ${hourName(peak)}.`)}${dial(d)}${p(`${plural(d.night, "text")} between midnight and 5 AM.`)}`);
   if (d.top.length > 1) card("them", "#ffd426", "#0c0d12", `${h("My people.")}<ol>${d.top.map(t => `<li>${face(t.id, 54, "ring")}<span><b>${nm(t.id)}</b><i style="width:${Math.max(4, 100 * t.total / d.top[0].total)}%"></i></span><em>${n0(t.total)}</em></li>`).join("")}</ol>`);
   card("me", "#d3ebff", "#0c0d12", `${h(`${DAYS[bd]}, ${hourName(bh)}.`)}${p("The hour my phone buzzes most.")}${heat(d)}`);
   if (d.replyMine && d.replyTheirs) card("them", "#30d15b", "#0c0d12", `${h(`I reply in ${dur(d.replyMine)}.`)}${p(`They take ${dur(d.replyTheirs)}.${d.iStart + d.theyStart > 9 ? ` I text first ${pct(d.iStart / (d.iStart + d.theyStart))} of the time.` : ""}`)}`);

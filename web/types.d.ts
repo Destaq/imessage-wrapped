@@ -3,7 +3,7 @@ type Id = number;
 interface Counted { id: Id; n: number }
 interface Tally { k: string; n: number }
 interface Word { w: string; n: number; x: number }
-interface Person { first: string; name: string; photo?: string }
+interface Person { first: string; name: string; photo?: string; letters?: string }
 interface Friend {
   id: Id; total: number; days: number; streak: number; streakEnd: string; since?: string; emoji?: string;
   mine: number; theirs: number; months: number[][]; weeks: number[];
@@ -48,8 +48,6 @@ interface Slide {
 interface Window {
   /** Set by the Mac app only. */
   tellApp?: (message: string) => void;
-  /** A photo as a square AVIF of at most so many bytes, in base64. */
-  shrinkPhoto?: (uri: string, size: number, most: number) => string | Promise<string>;
   DEMO: Year;
   __scale?: number;
   dataLayer: unknown[];
@@ -57,7 +55,7 @@ interface Window {
 }
 /** What the Mac app calls in the page. */
 interface PageApp {
-  play(json: string | Year, years?: number[], city?: string): void;
+  play(json: string | Year, years?: number[], city?: string, demo?: boolean): void;
   show(name: string, more?: string): void;
   shot(): void;
 }

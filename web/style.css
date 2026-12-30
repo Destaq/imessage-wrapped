@@ -43,7 +43,7 @@ button:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
 .bubble.me > .tail { right: calc(var(--r) * -.4); }
 .bubble.them > .tail { left: calc(var(--r) * -.4); transform: scaleX(-1); }
 
-.face { position: relative; display: grid; place-items: center; width: var(--d); height: var(--d); border-radius: 50%; background: var(--c); color: #fff; font-family: var(--fat); font-size: calc(var(--d) * .42); line-height: 1; overflow: hidden; flex: none; }
+.face { position: relative; display: grid; place-items: center; width: var(--d); height: var(--d); border-radius: 50%; background: linear-gradient(rgba(255,255,255,.3), rgba(255,255,255,0)), var(--c); color: #fff; font-family: var(--round); font-weight: 700; font-size: calc(var(--d) * .42); line-height: 1; overflow: hidden; flex: none; }
 .face img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .ring { box-shadow: 0 0 0 calc(var(--d) * .035 + 2px) var(--ringc, #fff); }
 
@@ -144,7 +144,12 @@ a.choice { background: var(--grey); color: var(--ink); text-decoration: none; }
 .stream path { transition: opacity .25s; }
 .stream.focus path:not(.on) { opacity: .22; }
 .word { display: inline-block; line-height: .98; }
-.word small { font-family: var(--round); font-weight: 800; font-size: 18px; letter-spacing: 0; vertical-align: super; margin-left: 7px; opacity: .8; }
+.pop { display: inline-block; transition: transform .35s cubic-bezier(.2,1.9,.4,1); }
+.pop:hover { transform: scale(1.07) rotate(-2deg); }
+.pop i, .pop u { font-style: normal; text-decoration: none; transition: opacity .15s; }
+.pop u { position: absolute; left: 0; top: 0; opacity: 0; }
+.pop:hover i { opacity: 0; } .pop:hover u { opacity: 1; }
+.word small { position: relative; font-family: var(--round); font-weight: 800; font-size: 22px; letter-spacing: 0; vertical-align: super; margin-left: 7px; opacity: .8; }
 .grow { transform: scaleX(0); transform-origin: 0 50%; }
 .in .grow { transform: none; transition: transform 1s var(--out); transition-delay: calc(var(--i, 0) * 80ms + .2s); }
 .up { transform: scaleY(0); transform-origin: 50% 100%; }

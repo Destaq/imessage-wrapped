@@ -38,16 +38,20 @@ const bubble = (side: "me" | "them", html: string, cls = "", style = "") => `<di
 
 /* People. Blue always means you, so nobody else gets it. */
 const HUES = ["#ff4d8d", "#ff8f1f", "#12b5a6", "#8f5bff", "#ff4a32", "#22b84c", "#e0a800", "#d63fd0", "#5b6b8c", "#a05a2c", "#0fa3c7", "#c22f5b"];
-const state: { data: Year; years?: number[]; city?: string; hide: boolean; shared?: boolean; order: Map<string, number> } = { data: null!, hide: false, order: new Map() };
+const state: { data: Year; years?: number[]; city?: string; hide: boolean; shared?: boolean; demo?: boolean; order: Map<string, number> } = { data: null!, hide: false, order: new Map() };
 const clip = (s: string, n: number) => { const c = [...s]; if (c.length <= n) return s; const cut = c.slice(0, n).join(""), sp = cut.lastIndexOf(" "); return (sp > n * .5 ? cut.slice(0, sp) : cut.trimEnd()) + "…"; };
+/* "Maya Lindqvist" becomes ML, as in Messages. */
+const initials = (p: Person) => {
+  const w = (p.name || p.first).split(/[\s@]+/).map(w => [...w].find(c => /\p{L}/u.test(c)) || "").filter(Boolean);
+  return ((p.name || p.first).includes("@") ? w.slice(0, 1) : [...new Set([0, w.length - 1])].map(i => w[i] || "")).join("").toUpperCase();
+};
 function person(id: Id): Person & { mono: string; color: string } {
   const known = state.data.people[id], p: Person = known?.first ? { ...known } : { name: "Someone", first: "Someone" };
   const rank = state.order.get(String(id)) ?? 0;
   const color = HUES[rank % HUES.length];
   if (state.hide) return { name: `Friend ${rank + 1}`, first: `Friend ${rank + 1}`, mono: String(rank + 1), color };
   p.first = clip(p.first.includes("@") ? p.first.split("@")[0] : p.first, 17);
-  const letter = [...p.first].find(c => /\p{L}/u.test(c));
-  return { ...p, mono: letter ? letter.toUpperCase() : "#", color };
+  return { ...p, mono: p.letters || initials(p) || "#", color };
 }
 const nm = (id: Id) => esc(person(id).first);
 const groupName = (i: number) => state.hide ? `Group ${i + 1}` : esc(clip(state.data.groups[i].name, 30));

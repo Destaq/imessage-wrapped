@@ -8,6 +8,9 @@ const CASES = {
   tiny: d => { d.sent = 12; d.received = 9; d.top = d.top.slice(0, 1); Object.assign(d.top[0], { total: 21, streak: 0, days: 2 }); delete d.top[0].mine; delete d.top[0].emoji; d.groups = []; d.groupCount = 0; d.signature = []; d.laughMine = []; d.emoji = []; d.emojiTotal = 0; d.tap = { given: [0,0,0,0,0,0], got: [0,0,0,0,0,0], givenTotal: 0, gotTotal: 0, custom: [] }; d.sentWords = 30; d.traits = [{ id: "ghost", score: 1 }]; delete d.replyMine; delete d.replyTheirs; delete d.busiest.with; delete d.nightPerson; },
   huge: d => { d.sent = 912345; d.received = 1204567; d.previous = 900000; d.sentWords = 7234567; d.busiest.index = 3; d.busiest.n = 20412; d.iStart = 9; d.theyStart = 91; d.quiet = { days: 9, from: "January 9", to: "January 17" }; d.hours = d.hours.map((_, i) => i === 4 ? 9000 : i); },
   lopsided: d => { d.top = d.top.slice(0, 3); d.top[1].total = 40; d.top[2].total = 9; d.sent = 400; d.received = 90000; delete d.tap.hit; delete d.tap.fan; d.busiest.index = 363 - 1; d.groups = d.groups.slice(0, 1); d.groups[0].members = d.groups[0].members.slice(0, 1); },
+  // Only group chats, few of them; and a year typed in another alphabet.
+  groupsonly: d => { d.sent = 12; d.received = 9; d.groups = []; d.groupCount = 0; d.signature = []; d.laughMine = []; d.emoji = []; d.emojiTotal = 0; d.tap = { given: [0,0,0,0,0,0], got: [0,0,0,0,0,0], givenTotal: 0, gotTotal: 0, custom: [] }; d.sentWords = 30; d.traits = [{ id: "ghost", score: 1 }]; delete d.replyMine; delete d.replyTheirs; delete d.busiest.with; delete d.nightPerson; d.top = []; d.peopleCount = 0; d.groupCount = 1; d.sent = 40; d.received = 60; d.hours = d.hours.map(() => 1); },
+  cyrillic: d => { d.letters = { o: 3 }; d.replyMine = 60; d.top.forEach(t => { delete t.mine; }); d.signature.forEach((w, i) => { w.w = ["привет", "короче", "ладно", "ага", "кстати", "спасибо", "блин", "давай"][i]; }); },
   hidden: () => 0,
   shared: () => 0, "shared-named": () => 0,
 };
@@ -21,14 +24,14 @@ for (const t of ["owl", "lark", "novelist", "rapid", "hype", "ringleader", "poet
       const say = m => { bad++; console.log(`FAIL ${name} ${w}x${h}: ${m}`); };
       p.on("pageerror", e => say(e.message)); p.on("console", m => m.type() === "error" && say(m.text()));
       await p.goto(url); await p.waitForFunction("deck.length");
-      const n = await p.evaluate(async ([src, hide, name]) => { const d = structuredClone(window.DEMO); if (name === "shared-named") { const c = document.createElement("canvas"); c.width = 90; c.height = 120; c.getContext("2d").fillRect(20, 20, 40, 60); for (const p of Object.values(d.people)) p.photo = c.toDataURL(); } eval("(" + src + ")")(d, name); state.hide = hide; if (name.startsWith("shared")) { const all = name === "shared-named"; state.shared = true; const story = unpackStory(packStory(d, { names: all, words: all, photos: all ? await linkPhotos(d) : undefined })); state.hide = !story.named; app.play(story, [2026]); } else app.play(d, [2026, 2025]); return deck.length; }, [CASES[name].toString(), name === "hidden", name]);
+      const n = await p.evaluate(async ([src, hide, name]) => { const d = structuredClone(window.DEMO); eval("(" + src + ")")(d, name); state.hide = hide; if (name.startsWith("shared")) { const all = name === "shared-named"; state.shared = true; const story = unpackStory(packStory(d, { names: all, words: all })); state.hide = !story.named; app.play(story, [2026]); } else app.play(d, [2026, 2025]); return deck.length; }, [CASES[name].toString(), name === "hidden", name]);
       for (let i = 0; i < n; i++) {
         if (name.startsWith("type-") && i !== n - 2) continue;
         await p.evaluate(i => go(i, true), i); await p.waitForTimeout(120); seen++;
         const found = await p.evaluate(hidden => {
           const s = current.querySelector(".stage"), id = current.dataset.id, r = [], t = s.innerText + [...s.querySelectorAll("[data-tip]")].map(x => x.dataset.tip).join(" ");
           for (const w of ["NaN", "undefined", "null", "Infinity"]) if (t.includes(w)) r.push(`${id} shows "${w}"`);
-          if (current.dataset.id === "five" && !state.hide && state.shared && s.querySelectorAll(".face img").length !== 5) r.push("photos are missing");
+          if (current.dataset.id === "five" && !state.hide && state.shared && [...s.querySelectorAll(".face")].some(f => !/^(\p{L}{1,2}|#)$/u.test(f.textContent))) r.push("letters are missing");
           if (/NaN|undefined/.test(s.innerHTML)) r.push(`${id} has a broken attribute`);
           if (hidden) for (const p of Object.values(DEMO.people)) if (p.first.length > 3 && t.includes(p.first)) r.push(`${id} leaks a hidden name`);
           const k = window.__scale, W = document.createTreeWalker(s, NodeFilter.SHOW_TEXT);

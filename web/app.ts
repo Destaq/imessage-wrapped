@@ -27,6 +27,7 @@ function furniture(s: Slide) {
   $("#chrome").hidden = false; $("#prev").hidden = at <= 0; $("#next").hidden = at >= deck.length - 1;
   for (const x of [$("#next"), $("#tools")]) for (const [k, v] of [["--chrome", "#0c0d12"], ["--chromebg", "#e9e9eb"]]) s.id === "first" ? x.style.setProperty(k, v) : x.style.removeProperty(k);
   $("#tools").style.color = "var(--chrome)";
+  if ($("#share")) $("#share").hidden = !!state.demo;
   $("#tools").style.visibility = s.id === "hello" || (state.shared && at === deck.length - 1) ? "hidden" : "";
   $("#progress").innerHTML = deck.map((x, i) => `<button type="button" aria-label="Slide ${i + 1}" ${i === at ? 'aria-current="true"' : ""} class="${i === at ? "now" : i < at ? "done" : ""}" data-i="${i}"></button>`).join("");
 }
@@ -41,8 +42,8 @@ async function go(i: number, quick = false) {
   if (busy) { busy.skip(); }
   const back = i < at, s = deck[i], old = current, el = build(s), run: Run = busy = { over: false, anims: [], skip() { this.over = true; this.anims.forEach(a => a.finish()); } };
   at = i; current = el; tip.classList.remove("on");
-  if (!old || quick || still) {
-    layers.append(el); old?.remove(); closeShare(); furniture(s); begin(el, s); busy = null; return;
+  if (!old?.isConnected || quick || still) {
+    layers.append(el); only(el); closeShare(); furniture(s); begin(el, s); busy = null; return;
   }
   const reply = back ? null : old.querySelector("[data-go]"), rect = reply?.getBoundingClientRect();
   const b = rect ? { left: rect.left, top: rect.top, w: rect.width, h: rect.height } : box(!back && i % 2 === 1);
@@ -50,7 +51,7 @@ async function go(i: number, quick = false) {
     layers.prepend(el); furniture(s); begin(el, s);
     const a = old.animate([{ clipPath: FULL }, { clipPath: inset(b), opacity: 1, offset: .92 }, { clipPath: inset(b), opacity: 0 }], { duration: 520, easing: "cubic-bezier(.6,0,.2,1)", fill: "forwards" });
     run.anims.push(a); await a.finished.catch(() => {});
-    old.remove(); if (busy === run) busy = null; return;
+    old.remove(); if (current === el) only(el); if (busy === run) busy = null; return;
   }
   /* "show me" is already a bubble, so it swells by itself. Every other slide types first. */
   if (!rect) {
@@ -59,39 +60,46 @@ async function go(i: number, quick = false) {
   const pop = typing.animate([{ transform: "scale(0)" }, { transform: "scale(1)" }], { duration: 300, easing: "cubic-bezier(.3,1.55,.5,1)", fill: "forwards" });
   run.anims.push(pop);
   if (!run.over) await wait(560);
+  if (current !== el) { if (!busy || busy === run) { busy = null; typing.classList.remove("on"); } return; }     // something else came up meanwhile
   }
   el.style.clipPath = inset(b); layers.append(el);
   const open = el.animate([{ clipPath: inset(b), easing: "cubic-bezier(.65,0,.3,1)" }, { clipPath: FULL.replace("round 0px", "round 190px"), offset: .78, easing: "ease-out" }, { clipPath: FULL }], { duration: 700, fill: "forwards" });
   run.anims.push(open);
   if (run.over) open.finish();
-  if (!rect) typing.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: "forwards" }).finished.then(() => { typing.getAnimations().forEach(a => a.cancel()); typing.classList.remove("on"); }).catch(() => {});
+  if (!rect) typing.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: "forwards" }).finished.then(() => { if (busy && busy !== run) return; typing.getAnimations().forEach(a => a.cancel()); typing.classList.remove("on"); }).catch(() => {});
   if (!run.over) await wait(330);
   if (current === el) furniture(s);
   begin(el, s);
   await open.finished.catch(() => {});
   open.cancel(); el.style.clipPath = "";
-  old.remove(); if (busy === run) busy = null;
+  old.remove(); if (current === el) only(el); if (busy === run) busy = null;
 }
+
+const only = (el: HTMLElement) => $$(".layer", layers).forEach(x => x !== el && x.remove());
 
 /* Same slide again, already settled: used after a resize or when names are hidden. */
 function redraw() {
   const s = deck[at], el = build(s);
-  layers.append(el); $$(".layer", layers).forEach(x => x !== el && x.remove()); current = el; furniture(s); begin(el, s);
+  if (busy) { busy.skip(); busy = null; } typing.classList.remove("on");
+  layers.append(el); only(el); current = el; furniture(s); begin(el, s);
 }
 
 document.fonts.load("20px Bagel", "aš");
-function play(data: Year, years?: number[], city?: string) {
-  state.data = data; state.city = city; if (years) state.years = years;
+function play(data: Year, years?: number[], city?: string, demo = false) {
+  state.data = data; state.demo = demo; state.city = city; if (years) state.years = years;
   state.order = new Map();
   const seen = (id: Id | string) => { const k = String(id); if (!state.order.has(k)) state.order.set(k, state.order.size); };
   data.top.forEach(t => seen(t.id)); data.groups.forEach(g => g.members.forEach(m => seen(m.id))); Object.keys(data.people).forEach(seen);
   deck = SLIDES.filter(s => !s.when || s.when(data));
   layers.innerHTML = ""; current = null; at = -1;
-  go(clamp(+(new URLSearchParams(location.search).get("slide") || 0), 0, deck.length - 1), true);
+  const back = deck.findIndex(s => s.id === left); left = "";
+  go(back > 0 ? back : clamp(+(new URLSearchParams(location.search).get("slide") || 0), 0, deck.length - 1), true);
 }
 
 /* ---------- Screens before the story ---------- */
+let left = "";     // the slide on screen when the app went back to reading, after a new time zone
 function say(html: string) {
+  if (at > 0) left = deck[at].id;
   at = -1; current = null; $("#chrome").hidden = $("#prev").hidden = $("#next").hidden = true;
   layers.innerHTML = `<section class="layer" style="--bg:#fff;--fg:#0c0d12"><div class="stage">${html}</div></section>`;
   const el = layers.firstElementChild as HTMLElement; el.offsetWidth; el.classList.add("in");
@@ -107,10 +115,8 @@ const SCREENS: Record<string, (more?: string) => void> = {
       1. Click <b>Open the list</b>.<br>2. Drag the icon that pops up onto that list.<br>3. Make sure its switch is on. If your Mac asks, choose Quit &amp; Reopen.
       <div style="margin-top:8px;font-size:19px;opacity:.7">macOS blocks this app from the internet, and it can only read, never change anything.</div></div>`,
     `<div class="b" style="--i:10;align-self:flex-end;display:flex;gap:12px;transform-origin:100% 100%"><button type="button" class="choice" data-cmd="demo">Try it with made-up texts</button><button type="button" class="choice dark" data-cmd="settings">Open the list</button></div>`])),
-  empty: () => say(thread([bubble("them", "there are no texts on this Mac", "b", "--i:1"), bubble("them", "turn on Messages in iCloud, let it sync, then come back", "b", "--i:4"),
+  empty: () => say(thread([bubble("them", "there aren't enough texts on this Mac", "b", "--i:1"), bubble("them", "turn on Messages in iCloud, let it sync, then come back", "b", "--i:4"),
     `<button type="button" class="choice b" style="--i:7;align-self:flex-end" data-cmd="demo">Try it with made-up texts</button>`])),
-  move: () => say(thread([bubble("them", "one thing first", "b", "--i:1"), bubble("them", "drag me into your Applications folder and i'll open", "b", "--i:4"),
-    `<button type="button" class="choice b dark" style="--i:8;align-self:flex-end" data-cmd="apps">Open Applications</button>`])),
   error: m => say(thread([bubble("them", "something went wrong", "b", "--i:1"), m ? `<div class="b" style="--i:4;font:600 21px/1.5 var(--round);background:var(--grey);border-radius:30px;padding:18px 28px;max-width:820px">${esc(m)}</div>` : "",
     `<button type="button" class="choice b dark" style="--i:7;align-self:flex-end" data-cmd="retry">Try again</button>`])),
 };
@@ -166,12 +172,12 @@ function hideNames() {
 /* ---------- Sharing ---------- */
 function whatTheySee() {
   if (!$("#seen")) return;     // a shared story has no share box
-  const photos = Object.values(state.data.people).some(p => p.photo);
-  $("#seen span").textContent = state.hide ? "Anyone with the link can watch it. Names and photos are hidden, and your messages aren't in it."
-    : `Anyone with the link can watch it. Your friends' first names${photos ? " and photos" : ""} are in it, your messages aren't.`;
+  $("#seen span").textContent = state.hide ? "Anyone with the link can watch it. Names are hidden, and your messages aren't in it."
+    : `Anyone with the link can watch it. Your friends' first names are in it, your messages and photos aren't.`;
   $("#seen button").textContent = hideLabel();
 }
 function openShare() {
+  if (state.demo) return;
   if (at < 0) return;
   whatTheySee(); $("#sheet").hidden = false;
 }
@@ -193,7 +199,7 @@ async function shoot(how: string) {
 addEventListener("error", e => { if (e.target instanceof HTMLImageElement) e.target.remove(); else if (e.message) tell("oops", { where: deck[at]?.id || "start", what: `${e.message} (${(e.filename || "").split("/").pop()}:${e.lineno})` }); }, true);
 addEventListener("unhandledrejection", e => { const r = e.reason; tell("oops", { where: deck[at]?.id || "start", what: `${r?.message || r}` }); setTimeout(() => { throw r; }); });
 window.app = {
-  play: (json, years, city) => play(typeof json === "string" ? JSON.parse(json) : json, years, city),
+  play: (json, years, city, demo) => play(typeof json === "string" ? JSON.parse(json) : json, years, city, demo),
   show: (name, more) => SCREENS[name](more),
   shot: () => document.body.classList.remove("shooting"),
 };

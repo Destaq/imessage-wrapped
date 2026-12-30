@@ -3,7 +3,8 @@
 Usage: python3 make_fixture.py OUT_DIR
 Writes chat.db, AddressBook/AddressBook-v22.abcddb and truth.json (an independent count to check against).
 """
-import json, os, random, sqlite3, struct, sys, uuid, zlib
+import json, os, random, re, sqlite3, struct, sys, uuid, zlib
+from collections import Counter
 from datetime import datetime, timedelta
 
 out = sys.argv[1]
@@ -57,8 +58,19 @@ def chat(ident, style, members, name=None, service="iMessage"):
     return c
 
 ME = "+16505550100"
+# Words that come up now and then, added at random: (how often I say them, how often friends do). Friends also borrow my few lines above, or every word in them would look like a habit of mine.
+HABITS = {"ngl": (.018, .004), "literally": (.03, .012), "iconic": (.012, .002), "lowkey": (.007, .0008), "chaos": (.009, .003), "okay": (0, .009), "idk": (.01, .011), "bruh": (.004, .012)}
+W, WORDS = random.Random(5), [Counter(), Counter()]
+def habit(text, me):
+    if not me and W.random() < .6: text += " " + W.choice([m for m in MINE if m.isascii() and not any(w in m for w in ("honestly", "allegedly", "dumplings", "okay", "haha"))])
+    for w, rate in HABITS.items():
+        if W.random() < rate[not me] and " " in text and w not in text.lower(): text += " " + w
+    return text
+
 def msg(c, when, text, me, h, service="iMessage", who=None, count=True, rich=None, **kw):
     g = str(uuid.UUID(int=R.getrandbits(128))).upper()
+    if text and count and rich is None: text = habit(text, me)
+    if text and count and when.year == YEAR: WORDS[me].update(w for w in re.findall(r"[^\W\d_]+(?:'[^\W\d_]+)*", re.sub(r"https?://\S+", "", text).lower().replace("’", "'")) if 3 <= len(w) <= 18)
     rich = R.random() < .8 if rich is None else rich
     cols = dict(guid=g, text=None if rich else text, attributedBody=body(text) if rich and text is not None else None,
                 handle_id=h if not me else (h if R.random() < .5 else 0), service=service, date=stamp(when), is_from_me=int(me), destination_caller_id=ME)
@@ -221,5 +233,6 @@ spam = handle("+18335550199", "SMS"); sc = chat("+18335550199", 45, [spam], serv
 for k in range(6): msg(sc, noon + timedelta(days=k), "You have an unpaid toll", False, spam, "SMS", count=False); T["robots"] += 1
 
 db.commit(); ab.commit()
+T["words"] = WORDS
 json.dump(T, open(out + "/truth.json", "w"))
 print({k: v for k, v in T.items() if not isinstance(v, (dict, list))}, len(T["days"]))
