@@ -18,7 +18,7 @@ if (phone) {
       else copied(a, "https://messages.simonilincev.com/", "Link copied");
     });
   }
-} else for (const a of $$("[data-get]")) a.addEventListener("click", () => gtag("event", "download"));
+} else for (const a of $$("[data-get]")) a.addEventListener("click", () => { gtag("event", "download"); for (const f of $$("[data-fine]")) f.textContent = "Now open iMessage-Wrapped.dmg in your Downloads."; });
 
 const demo = $<HTMLIFrameElement>(".show iframe"), ready = () => demo.classList.add("ready");
 if (demo.contentWindow!.app) ready(); else demo.addEventListener("load", ready);
