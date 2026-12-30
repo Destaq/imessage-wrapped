@@ -11,7 +11,8 @@ python3 tests/zones.py "$FX/Tokyo.json" "$FX/Honolulu.json" || exit 1
 # Changing the time zone reuses what was read, and has to give the same numbers as starting over.
 app --json 2026 -timeZone Asia/Tokyo --then Pacific/Honolulu > "$FX/changed.json" && cmp "$FX/changed.json" "$FX/Honolulu.json" || { echo "a new time zone counts differently"; exit 1; }
 pids=()
-node tests/edge.cjs & pids+=($!); node tests/flow.cjs "$FX" & pids+=($!); node tests/link.cjs & pids+=($!)
+site/build.sh > /dev/null || exit 1
+(node tests/edge.cjs; a=$?; node tests/phone.cjs && exit $a) & pids+=($!); node tests/flow.cjs "$FX" & pids+=($!); node tests/link.cjs & pids+=($!)
 for i in 0 1 2; do app --selftest "$FX" --shard $i/3 2> /dev/null & pids+=($!); done
 app --selftest "$FX" --clicks 2> /dev/null & pids+=($!)
 tests/open.sh & pids+=($!)
