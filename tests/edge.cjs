@@ -11,6 +11,10 @@ const CASES = {
   // Only group chats, few of them; and a year typed in another alphabet.
   groupsonly: d => { d.sent = 12; d.received = 9; d.groups = []; d.groupCount = 0; d.signature = []; d.laughMine = []; d.emoji = []; d.emojiTotal = 0; d.tap = { given: [0,0,0,0,0,0], got: [0,0,0,0,0,0], givenTotal: 0, gotTotal: 0, custom: [] }; d.sentWords = 30; d.traits = [{ id: "ghost", score: 1 }]; delete d.replyMine; delete d.replyTheirs; delete d.busiest.with; delete d.nightPerson; d.top = []; d.peopleCount = 0; d.groupCount = 1; d.sent = 40; d.received = 60; d.hours = d.hours.map(() => 1); },
   cyrillic: d => { d.letters = { o: 3 }; d.replyMine = 60; d.top.forEach(t => { delete t.mine; }); d.signature.forEach((w, i) => { w.w = ["привет", "короче", "ладно", "ага", "кстати", "спасибо", "блин", "давай"][i]; }); },
+  // The longest dates and numbers a title can get.
+  longwords: d => { d.busiest.date = "September 30"; d.busiest.index = 272; d.top.forEach(t => { t.streak = 365; }); d.hours = d.hours.map((_, i) => i === 22 ? 9999 : 5); d.busiest.n = 11888; d.busiest.with && (d.busiest.with.n = 10999); d.sentWords = 8888888; d.laughMine.forEach(l => l.n *= 300); d.emojiTotal = 288888; d.replyMine = 58 * 60; d.replyTheirs = 11.6 * 3600; d.week = d.week.map((r, y) => r.map((v, x) => y === 2 && x === 22 ? 99999 : v)); d.tap.givenTotal = 188888; d.tap.gotTotal = 188888; },
+  longwordsnohit: d => { d.tap.givenTotal = 188888; d.tap.gotTotal = 188888; delete d.tap.hit; d.busiest.date = "September 28"; d.top.forEach(t => { t.streak = 1; }); d.emoji = d.emoji.slice(0, 2); d.sentWords = 1888888; },
+  streak: d => { d.top.forEach(t => { t.streak = 104; }); },
   hidden: () => 0,
   shared: () => 0, "shared-named": () => 0,
 };
@@ -34,8 +38,26 @@ for (const t of ["owl", "lark", "novelist", "rapid", "hype", "ringleader", "poet
           if (current.dataset.id === "five" && !state.hide && state.shared && [...s.querySelectorAll(".face")].some(f => !/^(\p{L}{1,2}|#)$/u.test(f.textContent))) r.push("letters are missing");
           if (/NaN|undefined/.test(s.innerHTML)) r.push(`${id} has a broken attribute`);
           if (hidden) for (const p of Object.values(DEMO.people)) if (p.first.length > 3 && t.includes(p.first)) r.push(`${id} leaks a hidden name`);
+          for (const h of s.querySelectorAll('.fit')) if (parseFloat(getComputedStyle(h).fontSize) < 52) r.push(`${id} has a tiny title`);
           const k = window.__scale, W = document.createTreeWalker(s, NodeFilter.SHOW_TEXT);
           for (let n; (n = W.nextNode());) { if (!n.textContent.trim() || n.parentElement.closest("style")) continue; const g = document.createRange(); g.selectNodeContents(n); const q = g.getBoundingClientRect(), clip = n.parentElement.closest("[style*='overflow:hidden']"); if (!clip && q.width && (q.left < -2 || q.right > innerWidth + 2 || q.top < -2 || q.bottom > innerHeight + 2)) r.push(`${id} text off screen: ${n.textContent.trim().slice(0, 30)}`); }
+          // Text stays inside its own bubble, pill or circle.
+          for (const c of s.querySelectorAll(".bubble, .choice, .face, .years button")) {
+            const f = c.getBoundingClientRect(), D = document.createTreeWalker(c, NodeFilter.SHOW_TEXT);
+            for (let n; (n = D.nextNode());) {
+              const e = n.parentElement; if (!n.textContent.trim() || getComputedStyle(e).textOverflow === "ellipsis") continue;
+              const g = document.createRange(); g.selectNodeContents(n);
+              for (const q of g.getClientRects()) { const m = q.height * .2; if (q.width > 1 && (q.left < f.left - 1 || q.right > f.right + 1 || q.top + m < f.top || q.bottom - m > f.bottom)) r.push(`${id} text leaves its bubble: "${n.textContent.trim().slice(0, 24)}"`); }
+            }
+          }
+          // No two pieces of text may touch. Line boxes are taller than their letters, so only the middle of each line counts.
+          const lines = [], T = document.createTreeWalker(s, NodeFilter.SHOW_TEXT);
+          for (let n; (n = T.nextNode());) {
+            const el = n.parentElement; if (!n.textContent.trim() || el.closest("style, #ha, .pop u, .key") || getComputedStyle(el).visibility === "hidden") continue;
+            const g = document.createRange(); g.selectNodeContents(n);
+            for (const q of g.getClientRects()) if (q.width > 1) lines.push({ n, t: n.textContent.trim().slice(0, 24), l: q.left + 1, r: q.right - 1, a: q.top + q.height * .28, b: q.bottom - q.height * .28 });
+          }
+          for (let i = 0; i < lines.length; i++) for (let j = i + 1; j < lines.length; j++) { const x = lines[i], y = lines[j]; if (x.n !== y.n && x.l < y.r && y.l < x.r && x.a < y.b && y.a < x.b) r.push(`${id} text overlaps: "${x.t}" and "${y.t}"`); }
           return r;
         }, name === "hidden");
         // A story opened from a link speaks as its sender. On "facts" the reader asks and the sender answers.

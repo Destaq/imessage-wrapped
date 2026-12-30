@@ -73,7 +73,7 @@ slide({
       return `<div class="key" ${tipAttr(`${k.toUpperCase()}: ${n0(n)}`)} style="left:${L}px;top:${378 + ri * 122}px;--h:${(3 + n / most * 44).toFixed(1)};--i:${ri * 8 + i};--lite:${lite};--dark:${mix(lite, "#0b1130", .3)};--kt:${t > .62 ? "#fff" : "#0c0d12"}"><div class="side"></div><div class="top">${k.toUpperCase()}</div></div>`;
     }).join("")).join("");
     return `
-    <div class="abs h r" style="left:80px;top:104px;width:1120px">${my("You", "I")} typed ${n0(d.sentWords)} words.</div>
+    <div class="abs h r fit" style="left:80px;top:104px;width:1120px">${my("You", "I")} typed ${n0(d.sentWords)} words.</div>
     <div class="abs p r" style="left:80px;top:206px;width:820px;--i:1">${x >= 1 ? `That's ${x < 1.15 ? "all of" : (x < 10 ? x.toFixed(1).replace(".0", "") : n0(x)) + " times"} <b>${book[0]}</b>, written with ${my("your", "my")} thumbs.` : `About ${pct(x)} of <b>${book[0]}</b>, written with ${my("your", "my")} thumbs.`} The letter ${topL[0].toUpperCase()} took the worst of it: ${n0(topL[1])} taps.</div>
     ${keys}`;
   },
@@ -118,7 +118,7 @@ slide({
     const rest = q.days >= 2 ? `${my("Your", "My")} longest silence was ${q.days} days, from ${q.from} to ${q.to}.`
       : q.days === 1 ? `${my("You", "I")} only went a single day without texting at a time.` : `${my("You", "I")} didn't take a single day off.`;
     return `
-    <div class="abs h r" style="left:80px;top:96px;width:1130px;font-size:72px">${d.busiest.date} was ${my("your", "my")} loudest day.</div>
+    <div class="abs h r fit" style="left:80px;top:96px;width:1130px;font-size:72px">${d.busiest.date} was ${my("your", "my")} loudest day.</div>
     <div class="abs p r" style="left:80px;top:180px;width:1130px;--i:1">${rest} ${my("You", "I")} texted on ${d.activeDays} of ${d.elapsed} days.</div>
     <svg class="abs" style="left:0;top:0" width="1280" height="800">
       ${MONTHS.map((m, i) => `<text x="70" y="${262 + i * 41}" text-anchor="end" font-size="17" fill="#7a7f8c">${m}</text>`).join("")}${dots}
@@ -177,7 +177,7 @@ slide({
       return `<rect class="dot" style="--i:${Math.round(Math.hypot(h - hh, (y - hd) * 1.6) * 42)}" x="${X + h * cw}" y="${Y + y * ch}" width="${cw - 4}" height="${ch - 4}" rx="13" fill="${hot ? "#ff4d8d" : ramp(stops, Math.pow(n / max, .8))}" ${tipAttr(`${DAYS[y]}, ${hourName(h)}: ${plural(n, "text")}`)}/>`;
     }).join("")).join("");
     return `
-    <div class="abs h r" style="left:80px;top:96px;width:1120px;font-size:78px">${DAYS[hd]}, ${hourName(hh)}.</div>
+    <div class="abs h r fit" style="left:80px;top:96px;width:1120px;font-size:78px">${DAYS[hd]}, ${hourName(hh)}.</div>
     <div class="abs p r" style="left:80px;top:184px;width:1120px;--i:1">The hour ${my("your", "my")} phone buzzes most: ${n0(max)} texts in ${d.year}. ${DAYS[quietDay]} is ${my("your", "my")} quietest day.</div>
     <svg class="abs" style="left:0;top:0" width="1280" height="800">
       ${DAYS.map((n, i) => `<text x="${X - 16}" y="${Y + i * ch + 31}" text-anchor="end" font-size="17" fill="${i === hd ? "#d1185b" : "#41597a"}">${n.slice(0, 3)}</text>
@@ -205,7 +205,7 @@ slide({
     const shift = (1280 - (balls.at(-1)!.left + balls.at(-1)!.D) - 70) / 2;
     const share = sum(five.map(t => t.total)) / Math.max(1, d.sent + d.received - (d.groupTotal ?? sum(d.groups.map(g => g.total))));
     return `
-    <div class="abs h r" style="left:80px;top:100px;width:1100px">${my("Your", "My")} people.</div>
+    <div class="abs h r fit" style="left:80px;top:100px;width:1100px">${my("Your", "My")} people.</div>
     <div class="abs p r" style="left:80px;top:196px;width:760px;--i:1">${five.length === 5 && share < 1 ? `These five got ${pct(share)} of ${my("your", "my")} one-to-one texts.` : `The ones ${my("you", "I")} kept coming back to.`}</div>
     <div class="abs" style="left:${shift}px;top:0;width:1280px;height:622px">
       ${balls.map(b => `<div class="ball" style="left:${b.left}px;--i:${five.length - b.i};transform-origin:50% 100%">${face(five[b.i].id, b.D, "ring")}</div>`).join("")}
@@ -271,7 +271,7 @@ slide({
     const half = Math.floor(n / 2), part = (s: number[], a: number, b: number) => sum(s.slice(a, b)) / Math.max(1, sum(tot.slice(a, b)));
     const delta = S.map((s, i) => ({ i, v: part(s, half, n) - part(s, 0, half) })).sort((a, b) => b.v - a.v), up = delta[0], down = delta.at(-1);
     return `
-    <div class="abs h r" style="left:80px;top:96px;width:1120px;font-size:72px">Who ${my("you", "I")} talked to, and when.</div>
+    <div class="abs h r fit" style="left:80px;top:96px;width:1120px;font-size:72px">Who ${my("you", "I")} talked to, and when.</div>
     <div class="abs p r" style="left:80px;top:180px;width:1100px;--i:1">${up.v > .04 && down!.v < -.04 ? `More ${nm(who[up.i].id)} as the year went on, and less ${nm(who[down!.i].id)}.` : `Each band is a person. The wider it gets, the more ${my("you", "we")} texted.`}</div>
     <svg class="abs stream" style="left:0;top:0;overflow:visible" width="1280" height="800" data-l="${L}" data-w="${W}" data-n="${n}">
       <defs><clipPath id="wipe"><rect id="wiper" x="0" y="200" width="0" height="560"/></clipPath></defs>
@@ -324,7 +324,7 @@ slide({
     const px = (v: number) => X + Math.log(v / lo) / Math.log(hi / lo) * W;
     const quick = [...rows].sort((x, y) => x.theirs - y.theirs)[0], slow = [...rows].sort((x, y) => y.theirs - x.theirs)[0];
     return `
-    <div class="abs h r" style="left:80px;top:96px;width:1120px;font-size:76px">${my("You", "I")} reply in ${dur(a)}.<br>They take ${dur(b)}.</div>
+    <div class="abs h r fit" style="left:80px;top:96px;width:1120px;font-size:76px">${my("You", "I")} reply in ${dur(a)}.<br>They take ${dur(b)}.</div>
     <div class="abs p r" style="left:80px;top:258px;width:1120px;--i:1">${rows.length > 2 ? `${nm(quick.id)} is the quickest to get back to ${my("you", "me")}. ${nm(slow.id)} makes ${my("you", "me")} wait.` : "Half of all replies came faster than that."}</div>
     <svg class="abs" style="left:0;top:0" width="1280" height="800">
       ${ticks.filter(t => t >= lo && t <= hi).map(t => `<line x1="${px(t)}" x2="${px(t)}" y1="${Y}" y2="${Y + rows.length * rh}" stroke="#0c0d12" stroke-opacity=".16" stroke-width="2" stroke-dasharray="1 8" stroke-linecap="round"/><text x="${px(t)}" y="${Y + rows.length * rh + 24}" text-anchor="middle" font-size="16" fill="#0b4f20">${durShort(t)}</text>`).join("")}
@@ -400,7 +400,7 @@ slide({
   html: d => {
     const a = d.emoji[0], t = d.theirEmoji[0];
     return `
-    <div class="abs h r" style="left:80px;top:100px;width:900px">${n0(d.emojiTotal)} emoji</div>
+    <div class="abs h r fit" style="left:80px;top:100px;width:900px">${n0(d.emojiTotal)} emoji</div>
     <div class="abs p r" style="left:80px;top:198px;width:1100px;--i:1">${d.emojiKinds > 9 ? `${n0(d.emojiKinds)} different ones. ` : ""}${my("You", "I")} sent ${a.k} the most, ${n0(a.n)} times.${t && t.k !== a.k ? ` ${my("Your", "My")} friends' favorite is ${t.k}.` : t ? ` It's ${my("your", "my")} friends' favorite too.` : ""}</div>`;
   },
   start(el, d) {
@@ -460,13 +460,13 @@ slide({
     if (t.fan) notes.push(`${nm(t.fan.id)} reacted to ${my("you", "me")} the most, ${n0(t.fan.n)} times${same ? `, and got the most Hahas from ${my("you", "me")} too` : ""}.`);
     if (t.funniest && !same) notes.push(`${nm(t.funniest.id)} got the most Hahas from ${my("you", "me")}.`);
     return h ? `
-    <div class="abs h r" style="left:80px;top:100px;width:1100px;font-size:68px">${my("Your", "My")} biggest hit</div>
+    <div class="abs h r fit" style="left:80px;top:100px;width:1100px;font-size:68px">${my("Your", "My")} biggest hit</div>
     <div class="abs" style="right:104px;top:248px;width:1060px;display:flex;justify-content:flex-end">
       <div class="b" style="--i:3;transform-origin:100% 100%;position:relative">${bubble("me", text, "", `font-size:${fs}px;font-weight:700;max-width:1000px`)}
         <div style="position:absolute;left:-30px;top:-46px;display:flex">${icons.map((e, i) => `<span class="b" style="--i:${7 + i * 1.4};width:62px;height:62px;border-radius:50%;background:#e9e9eb;box-shadow:0 0 0 4px #fff;display:grid;place-items:center;font-size:32px;margin-right:-14px">${e === "HA" ? `<b style="font-size:18px;line-height:.92;font-weight:900;color:#0a7cff;transform:rotate(-8deg)">HA<br>HA</b>` : esc(e)}</span>`).join("")}</div>
       </div></div>
     <div class="abs p r" style="left:80px;top:486px;width:440px;font-size:23px;line-height:1.42;--i:6">${plural(h.n, "reaction")} ${h.group ? "in" : "from"} ${state.hide ? (h.group ? "a group chat" : "a friend") : esc(clip(h.where, 30))}, ${h.date}.<br><br>${notes.join(" ")}</div>${chart}`
-    : `<div class="abs h r" style="left:80px;top:100px;width:1100px">${n0(t.givenTotal + t.gotTotal)} reactions</div><div class="abs p r" style="left:80px;top:206px;width:900px;--i:1">${notes.join(" ")}</div>${chart}`;
+    : `<div class="abs h r fit" style="left:80px;top:100px;width:1100px">${n0(t.givenTotal + t.gotTotal)} reactions</div><div class="abs p r" style="left:80px;top:206px;width:900px;--i:1">${notes.join(" ")}</div>${chart}`;
   },
 });
 
@@ -478,7 +478,7 @@ slide({
   html: d => {
     const t = d.laughMine, total = sum(t.map(x => x.n)), a = t[0], theirs = d.laughTheirs[0];
     return `
-    <div class="abs h r" style="left:80px;top:96px;width:1120px;font-size:72px">${my("You", "I")} laughed ${n0(total)} times.</div>
+    <div class="abs h r fit" style="left:80px;top:96px;width:1120px;font-size:72px">${my("You", "I")} laughed ${n0(total)} times.</div>
     <div class="abs p r" style="left:80px;top:178px;width:1050px;--i:1">Mostly ${esc(a.k)}${theirs && theirs.k !== a.k ? `. ${my("Your", "My")} friends go for ${esc(theirs.k)}` : ""}. ${total / d.elapsed >= 1 ? `That's ${n0(total / d.elapsed)} a day, assuming ${my("you", "I")} meant them.` : `Assuming ${my("you", "I")} meant them.`}</div>`;
   },
   start(el, d) {
@@ -520,7 +520,7 @@ slide({
     const cols = [q.slice(0, 8).filter((_, i) => i % 2 === 0), q.slice(0, 8).filter((_, i) => i % 2 === 1)];
     const S = "font-size:28px;font-weight:700;white-space:nowrap";
     return `
-    <div class="abs h r" style="left:80px;top:96px;width:1120px;font-size:68px">A few quick questions.</div>
+    <div class="abs h r fit" style="left:80px;top:96px;width:1120px;font-size:68px">A few quick questions.</div>
     ${cols.map((c, k) => `<div class="abs thread" style="left:${80 + k * 580}px;width:540px;top:190px;gap:6px">${c.map(([a, b], i) => `${bubble("them", a, "b", `--c:#fff;${S};--i:${(i * 2 + k) * 2.4 + 2}`)}${bubble("me", b, "b", `${S};margin-bottom:7px;--i:${(i * 2 + k) * 2.4 + 4}`)}`).join("")}</div>`).join("")}`;
   },
 });
@@ -564,18 +564,19 @@ slide({
     return `
     <div class="abs" id="card" style="left:110px;top:88px;width:1060px;height:606px;background:#fff;border-radius:46px;color:#0c0d12">
       ${B(34, 32, 560, 204, "#0a7cff", "#fff", "me", 1, `${cap(`${(state.hide && !state.shared) || !d.me ? "My" : esc(d.me) + "'s"} ${d.year} in texts`)}<div class="h num" id="pn" style="font-size:134px;line-height:1.05">${n0(d.sent + d.received)}</div>`)}
-      ${B(34, 252, 270, 322, "#ffd426", "#0c0d12", "them", 2, !t.length ? `${cap("Group chats")}<div class="h num" style="font-size:120px;margin-top:60px">${n0(d.groupCount)}</div>` : `${cap("My people")}<div style="margin-top:9px">${t.map(x => `<div style="display:flex;align-items:center;gap:11px;margin-bottom:8px">${face(x.id, 40)}<span class="h pp" style="font-size:25px">${nm(x.id)}</span></div>`).join("")}</div>`)}
-      ${B(326, 252, 268, 150, "#ff4d8d", "#fff", "me", 3, streak.streak < 2 ? `${cap("Loudest day")}<div class="h" style="font-size:${d.busiest.date.length > 8 ? 34 : 48}px;margin-top:10px">${d.busiest.date}</div>` : `${cap(streak.id !== undefined ? `Streak with ${nm(streak.id)}` : "Longest streak")}<div class="h" style="font-size:54px;margin-top:6px">${plural(streak.streak, "day")}</div>`)}
-      ${B(326, 420, 268, 154, "#0b1130", "#fff", "me", 4, `${cap("Loudest at")}<div class="h" style="font-size:60px;margin-top:6px">${hourName(peak)}</div>`)}
+      ${B(34, 252, 270, 322, "#ffd426", "#0c0d12", "them", 2, !t.length ? `${cap("Group chats")}<div class="h num" data-fit="210 120" style="margin-top:60px">${n0(d.groupCount)}</div>` : `${cap("My people")}<div style="margin-top:9px">${t.map(x => `<div style="display:flex;align-items:center;gap:11px;margin-bottom:8px">${face(x.id, 40)}<span class="h pp" style="font-size:25px">${nm(x.id)}</span></div>`).join("")}</div>`)}
+      ${B(326, 252, 268, 150, "#ff4d8d", "#fff", "me", 3, streak.streak < 2 ? `${cap("Loudest day")}<div class="h" data-fit="208 48" style="margin-top:10px">${d.busiest.date}</div>` : `${cap(streak.id !== undefined ? `Streak with ${nm(streak.id)}` : "Longest streak")}<div class="h" data-fit="208 54" style="margin-top:6px">${plural(streak.streak, "day")}</div>`)}
+      ${B(326, 420, 268, 154, "#0b1130", "#fff", "me", 4, `${cap("Loudest at")}<div class="h" data-fit="208 60" style="margin-top:6px">${hourName(peak)}</div>`)}
       ${B(630, 32, 396, 346, look.bg, look.fg, "them", 5, `${cap("My texting type")}<div class="h pt" style="font-size:44px;margin-top:4px">${look.name}</div><div class="abs" style="left:22px;top:92px">${mascot(d.traits[0].id, 344)}</div>`, "overflow:visible;")}
       ${d.emoji.length >= 3 ? B(630, 396, 396, 178, "#ffc4da", "#0c0d12", "them", 6, `${cap("Most used")}<div style="font-size:66px;line-height:1.2;margin-top:12px;display:flex;justify-content:space-between">${d.emoji.slice(0, 4).map(e => `<span>${e.k}</span>`).join("")}</div>`)
-        : B(630, 396, 396, 178, "#30d15b", "#0c0d12", "them", 6, `${cap("Words typed")}<div class="h num" style="font-size:72px;margin-top:10px">${n0(d.sentWords)}</div>`)}
+        : B(630, 396, 396, 178, "#30d15b", "#0c0d12", "them", 6, `${cap("Words typed")}<div class="h num" data-fit="336 72" style="margin-top:10px">${n0(d.sentWords)}</div>`)}
       <div class="abs" style="left:0;right:0;bottom:7px;text-align:center;font-size:15px;font-weight:700;color:#7a7f8c">messages.simonilincev.com</div>
     </div>
     <div class="abs noshot r" style="left:0;right:0;top:718px;display:flex;justify-content:center;gap:12px;--i:10">
       ${state.demo ? `<button type="button" class="choice" data-cmd="retry">Use my own texts</button>` : native ? `<button type="button" class="choice" data-share>Share</button><button type="button" class="choice" data-save>Save image</button>` : state.shared ? `<a class="choice blue" href="/?utm_source=story">Make your own</a>` : `<a class="choice" href="/" target="_top">Make yours</a>`}<button type="button" class="choice" data-again>Watch again</button>
     </div>`;
   },
-  start(el) { fit($("#pn", el), 500, 134); $$(".pp", el).forEach(x => fit(x, 166, 25)); fit($(".pt", el), 340, 44); },
+  start(el) { fit($("#pn", el), 500, 134); $$(".pp", el).forEach(x => fit(x, 166, 25)); fit($(".pt", el), 340, 44);
+    $$("[data-fit]", el).forEach(x => { const [width, size] = x.dataset.fit!.split(" ").map(Number); fit(x, width, size); }); },
   shot: "#card",
 });

@@ -39,7 +39,67 @@ private extension Character {
     }
 }
 
+/// Everything a text says that does not depend on when it was sent.
+struct Wording {
+    var words = 0
+    var tokens: [String] = []
+    var emoji: [String] = []
+    var laughs: [(String, Int)] = []
+    var letters = ""             // mine only
+    var facts: [String] = []     // mine only
+}
+
+private struct Reader {
+    let laughs: [(String, NSRegularExpression)] = [
+        ("lol", regex(#"\bl+o+l+(ol)*\b"#)), ("lmao", regex(#"\bl+m+f?a+o+\b"#)),
+        ("haha", regex(#"\b[ah]*(ha){2,}h?[ah]*\b"#)), ("hehe", regex(#"\b(he){2,}h?\b"#)),
+        ("rofl", regex(#"\brofl\b"#)), ("xd", regex(#"\bx+d+\b"#)),
+        ("😂", regex("😂")), ("🤣", regex("🤣")), ("💀", regex("💀")), ("😭", regex("😭")),
+    ]
+    let phrases: [(String, NSRegularExpression)] = [
+        ("sorry", regex(#"\b(sorry|sry|apologies|promiň|promin|omlouvám)\b"#)),
+        ("love", regex(#"\b(love (you|u|ya)|ily|ilysm|miluju t[eě]|miluji t[eě])\b"#)),
+        ("thanks", regex(#"\b(thanks|thank you|thx|ty|tysm|díky|diky|děkuju|dekuju|děkuji)\b"#)),
+    ]
+    let url = regex(#"(https?://|www\.)\S+"#)
+
+    func read(_ m: Message) -> Wording {
+        let text = m.link ? url.stringByReplacingMatches(in: m.text, range: NSRange(m.text.startIndex..., in: m.text), withTemplate: "") : m.text
+        var out = Wording()
+        text.enumerateSubstrings(in: text.startIndex..., options: .byWords) { w, _, _, _ in
+            guard let w else { return }
+            out.words += 1
+            let k = w.lowercased().replacingOccurrences(of: "’", with: "'")
+            if k.count >= 3, k.count <= 18, !k.contains(where: \.isNumber), k.contains(where: \.isLetter) { out.tokens.append(k) }
+        }
+        for ch in text {
+            if m.me, ch.isASCII, ch.isLetter { out.letters += ch.lowercased() }
+            if ch.isEmojiGlyph { out.emoji.append(ch.plainEmoji) }
+        }
+        for (name, r) in laughs { let n = r.hits(text); if n > 0 { out.laughs.append((name, n)) } }
+        guard m.me else { return out }
+        if text.contains("?") { out.facts.append("questions") }
+        let up = text.filter(\.isLetter)
+        if up.count >= 5, !up.contains(where: \.isLowercase) { out.facts.append("caps") }
+        for (name, r) in phrases where r.hits(text) > 0 { out.facts.append(name) }
+        return out
+    }
+}
+
 extension Library {
+    /// The slow part, so it runs on every core and is kept for the next time zone.
+    private func readWording(_ list: [Message]) {
+        let todo = list.filter { wording[$0.row] == nil && !$0.text.isEmpty }, reader = Reader(), size = 256
+        let texts = messages.count
+        wording.withUnsafeMutableBufferPointer { out in
+            precondition(out.count == texts)
+            let out = UnsafeMutableBufferPointer(rebasing: out[...])     // each text writes only its own place
+            DispatchQueue.concurrentPerform(iterations: (todo.count + size - 1) / size) { part in
+                autoreleasepool { for m in todo[(part * size)..<min(todo.count, (part + 1) * size)] { out[m.row] = reader.read(m) } }
+            }
+        }
+    }
+
     func stats(year: Int) -> [String: Any] {
         let first = dayNumber(year, 1, 1), length = dayNumber(year + 1, 1, 1) - first
         var clock = LocalClock()
@@ -50,6 +110,8 @@ extension Library {
         let all = messages.filter { $0.year == year && !chats[$0.chat].automated }
         let taps = tapbacks.filter { $0.year == year && !chats[$0.chat].automated }
 
+        readWording(all)
+
         // One pass over the year.
         var sent = 0, received = 0, sentWords = 0
         var letters: [Character: Int] = [:]
@@ -59,24 +121,13 @@ extension Library {
         var dayPeople: [Int: [Int: Int]] = [:]
         var nightPeople: [Int: Int] = [:], night = 0
         var emoji: [String: Int] = [:], theirEmoji: [String: Int] = [:]
-        var emojiMessages = 0
+        var emojiMessages = 0, theirEmojiMessages = 0, receivedWords = 0
         var personEmoji: [Int: [String: Int]] = [:]
         var myWords: [String: Int] = [:], wordDays: [String: (days: Int, last: Int)] = [:], theirWords: [String: Int] = [:]
         var laughMine: [String: Int] = [:], laughTheirs: [String: Int] = [:]
         var facts: [String: Int] = [:]
         var longest = (words: 0, chat: -1)
         func fact(_ k: String, _ n: Int = 1) { facts[k, default: 0] += n }
-
-        let laughs: [(String, NSRegularExpression)] = [
-            ("lol", regex(#"\bl+o+l+(ol)*\b"#)), ("lmao", regex(#"\bl+m+f?a+o+\b"#)),
-            ("haha", regex(#"\b[ah]*(ha){2,}h?[ah]*\b"#)), ("hehe", regex(#"\b(he){2,}h?\b"#)),
-            ("rofl", regex(#"\brofl\b"#)), ("xd", regex(#"\bx+d+\b"#)),
-            ("😂", regex("😂")), ("🤣", regex("🤣")), ("💀", regex("💀")), ("😭", regex("😭")),
-        ]
-        let sorry = regex(#"\b(sorry|sry|apologies|promiň|promin|omlouvám)\b"#)
-        let love = regex(#"\b(love (you|u|ya)|ily|ilysm|miluju t[eě]|miluji t[eě])\b"#)
-        let thanks = regex(#"\b(thanks|thank you|thx|ty|tysm|díky|diky|děkuju|dekuju|děkuji)\b"#)
-        let url = regex(#"(https?://|www\.)\S+"#)
 
         // Today only counts once it has a message: just after midnight it is not a day off.
         if elapsed > 1, first + elapsed - 1 == today, !all.contains(where: { $0.day == today }) { elapsed -= 1 }
@@ -106,44 +157,26 @@ extension Library {
                 if m.voice { fact("voice") }
                 fact("photos", m.photos); fact("videos", m.videos)
             }
-            guard !m.text.isEmpty else { continue }
+            guard let w = wording[m.row] else { continue }
 
-            let text = m.link ? url.stringByReplacingMatches(in: m.text, range: NSRange(m.text.startIndex..., in: m.text), withTemplate: "") : m.text
-            var words = 0, any = false
-            text.enumerateSubstrings(in: text.startIndex..., options: .byWords) { w, _, _, _ in
-                guard let w else { return }
-                words += 1
-                let k = w.lowercased().replacingOccurrences(of: "’", with: "'")
-                guard k.count >= 3, k.count <= 18, !k.contains(where: \.isNumber), k.contains(where: \.isLetter) else { return }
+            for k in w.tokens {
                 if m.me {
                     myWords[k, default: 0] += 1
                     if let seen = wordDays[k] { if seen.last != d { wordDays[k] = (seen.days + 1, d) } } else { wordDays[k] = (1, d) }
                 } else { theirWords[k, default: 0] += 1 }
             }
-            for ch in text {
-                if m.me, ch.isASCII, ch.isLetter { letters[Character(ch.lowercased()), default: 0] += 1 }
-                if ch.isEmojiGlyph {
-                    any = true
-                    let e = ch.plainEmoji
-                    if m.me { emoji[e, default: 0] += 1 } else { theirEmoji[e, default: 0] += 1 }
-                    if !chat.isGroup { personEmoji[chat.person, default: [:]][e, default: 0] += 1 }
-                }
+            for e in w.emoji {
+                if m.me { emoji[e, default: 0] += 1 } else { theirEmoji[e, default: 0] += 1 }
+                if !chat.isGroup { personEmoji[chat.person, default: [:]][e, default: 0] += 1 }
             }
-            for (name, r) in laughs {
-                let n = r.hits(text)
-                if n > 0 { if m.me { laughMine[name, default: 0] += n } else { laughTheirs[name, default: 0] += n } }
-            }
+            for (name, n) in w.laughs { if m.me { laughMine[name, default: 0] += n } else { laughTheirs[name, default: 0] += n } }
             if m.me {
-                sentWords += words
-                if any { emojiMessages += 1 }
-                if words > longest.words { longest = (words, m.chat) }
-                if text.contains("?") { fact("questions") }
-                let up = text.filter(\.isLetter)
-                if up.count >= 5, !up.contains(where: \.isLowercase) { fact("caps") }
-                if sorry.hits(text) > 0 { fact("sorry") }
-                if love.hits(text) > 0 { fact("love") }
-                if thanks.hits(text) > 0 { fact("thanks") }
-            }
+                for ch in w.letters { letters[ch, default: 0] += 1 }
+                sentWords += w.words
+                if !w.emoji.isEmpty { emojiMessages += 1 }
+                if w.words > longest.words { longest = (w.words, m.chat) }
+                w.facts.forEach { fact($0) }
+            } else { receivedWords += w.words; if !w.emoji.isEmpty { theirEmojiMessages += 1 } }
         }
 
         // Direct conversations: pace, openings, streaks.
@@ -151,7 +184,7 @@ extension Library {
         var earlier: [Int: Double] = [:]
         for m in messages where m.year < year && !chats[m.chat].isGroup { earlier[chats[m.chat].person] = m.time }
         var allMine: [Double] = [], allTheirs: [Double] = []
-        var iStart = 0, theyStart = 0, doubles = 0, runs = 0, runMessages = 0
+        var iStart = 0, theyStart = 0, doubles = 0, runs = 0, runMessages = 0, theirRuns = 0, theirRunMessages = 0
         var ranked: [(person: Int, total: Int, json: [String: Any])] = []
         var startRows: [[String: Any]] = []
 
@@ -172,7 +205,8 @@ extension Library {
                     if l.me != m.me, gap <= talkGap { if m.me { mine.append(gap) } else { theirs.append(gap) } }
                     if l.me, m.me, gap >= 3600, gap < startGap * 6 { doubles += 1 }
                 }
-                if m.me { runMessages += 1; if last?.me != true { runs += 1 } }
+                let fresh = last?.me != m.me || gap >= startGap       // a text days later is not the same burst
+                if m.me { runMessages += 1; if fresh { runs += 1 } } else { theirRunMessages += 1; if fresh { theirRuns += 1 } }
                 last = m
             }
             iStart += a; theyStart += b
@@ -293,39 +327,39 @@ extension Library {
         facts["doubles"] = doubles
 
         // Your texting type is whatever is most unusual about you. Each habit is measured in steps away from a typical
-        // texter, so that no type is easier to get than another. Typical values and step sizes are estimates.
+        // texter, so that no type is easier to get than another. The typical values and step sizes are estimates, set so
+        // that simulated students, couples, parents, group chat regulars and light texters all get a good mix.
         let mineMed = median(allMine), theirMed = median(allTheirs)
-        let s = Double(max(1, sent))
-        let early = Double(hours[5..<8].reduce(0, +))
+        let s = Double(max(1, sent)), r = Double(max(1, received))
         let perRun = Double(runMessages) / Double(max(1, runs))
+        // Everyone in a group can react to a text of yours, so what you get is counted per person who saw it.
+        let audience = all.reduce(0) { $0 + (!$1.me ? 0 : chats[$1.chat].isGroup ? max(1, chats[$1.chat].members.count) : 1) }
         func steps(_ value: Double, typical: Double, step: Double) -> Double { log(max(value, typical / 50) / typical) / step }
-        // A student crowd is up at 2 AM and a family chat isn't, so what counts as late or early is mostly set by the people you text.
-        func usual(_ span: Range<Int>, _ guess: Double) -> Double {
-            let all = theirHours.reduce(0, +)
-            guard all >= 200 else { return guess }
-            let friends = min(0.3, max(0.005, Double(theirHours[span].reduce(0, +)) / Double(all)))
-            return cbrt(guess * friends * friends)
+        // A student crowd is up at 2 AM and a family chat isn't, so what counts as typical is mostly set by the people you text.
+        func usual(_ guess: Double, _ friends: Double) -> Double {
+            received >= 200 ? cbrt(guess * pow(min(guess * 5, max(guess / 5, friends)), 2)) : guess
         }
+        // The share of your texts, leaning on the typical one while there are few of them.
+        func share(_ count: Int, _ guess: Double) -> Double { (Double(count) + 50 * guess) / (s + 50) }
+        func theirShare(_ span: Range<Int>) -> Double { Double(theirHours[span].reduce(0, +)) / r }
         var traits: [(String, Double)] = [
-            ("owl", steps(Double(night) / s, typical: usual(0..<5, 0.045), step: 0.65)),
-            ("lark", steps(early / s, typical: usual(5..<8, 0.03), step: 0.7)),
-            ("novelist", steps(Double(sentWords) / s, typical: 7, step: 0.35)),
-            ("rapid", steps(perRun, typical: 1.7, step: 0.22)),
-            ("hype", steps(Double(givenTotal) / Double(max(1, received)), typical: 0.08, step: 0.8)),
-            ("ringleader", steps(Double(groupSent) / s, typical: 0.18, step: 0.75)),
-            ("poet", steps(Double(emojiMessages) / s, typical: 0.08, step: 0.9)),
+            ("owl", steps(share(night, 0.045), typical: usual(0.045, theirShare(0..<5)), step: 0.65)),
+            ("lark", steps(share(hours[5..<8].reduce(0, +), 0.025), typical: usual(0.025, theirShare(5..<8)), step: 0.7)),
+            ("novelist", steps(Double(sentWords) / s, typical: usual(7, Double(receivedWords) / r), step: 0.3)),
+            ("rapid", steps(perRun, typical: usual(1.9, Double(theirRunMessages) / Double(max(1, theirRuns))), step: 0.23)),
+            ("hype", steps(Double(givenTotal) / r, typical: usual(0.08, Double(gotTotal) / Double(max(1, audience))), step: 0.75)),
+            ("ringleader", steps(Double(groupSent) / s, typical: 0.3, step: 1)),
+            ("poet", steps(share(emojiMessages, 0.08), typical: usual(0.08, Double(theirEmojiMessages) / r), step: 0.8)),
         ]
         if iStart + theyStart >= 10 {
-            traits.append(("icebreaker", steps(Double(iStart) / Double(iStart + theyStart), typical: 0.5, step: 0.15)))
+            traits.append(("icebreaker", steps(Double(iStart + 10) / Double(iStart + theyStart + 20), typical: 0.5, step: 0.15)))
         }
-        if let t = ranked.first {
-            traits.append(("loyalist", steps(Double(t.total) / Double(max(1, ranked.reduce(0) { $0 + $1.total })), typical: 0.3, step: 0.4)))
+        if let t = ranked.first, ranked.count >= 3 {
+            traits.append(("loyalist", steps(Double(t.total) / Double(max(1, ranked.reduce(0) { $0 + $1.total })), typical: 0.38, step: 0.62)))
         }
-        if let v = mineMed {
-            // Quick chats make everyone quick, so half of it is how you compare with the people you text.
-            let usual = (90 * max(1, theirMed ?? 90)).squareRoot()
-            traits.append(("sprinter", -steps(v, typical: usual, step: 0.9)))
-            traits.append(("ghost", steps(v, typical: usual, step: 0.9)))
+        if let v = mineMed, allMine.count >= 20 {
+            let pace = steps(v, typical: cbrt(80 * pow(max(1, theirMed ?? 80), 2)), step: 1)
+            traits.append(("sprinter", -pace)); traits.append(("ghost", pace))
         }
         traits.sort { $0.1 > $1.1 }
 

@@ -21,6 +21,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WebFrameLoadDelegate, 
     private var settings: SettingsWindow?
     private var cache: [Int: String] = [:]
     private var waiting: Timer?
+    private var slow: DispatchWorkItem?     // says "reading" when a new time zone takes a while
     private var card: DragCard?      // up while System Settings is open
     private var problems: [String] = []
     private let work = DispatchQueue(label: "reading", qos: .userInitiated)
@@ -160,19 +161,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WebFrameLoadDelegate, 
                     let t0 = Date()
                     let lib = try Library(messagesPath: Paths.messages, contactsPath: Paths.contacts, owner: ownerName())
                     lib.report["milliseconds to read"] = Int(Date().timeIntervalSince(t0) * 1000)
-                    DispatchQueue.main.async {
-                        self.library = lib; self.cache = [:]
-                        self.years = lib.years.filter { (lib.report["people in \($0)"] ?? 0) >= 40 }
-                        guard var y = self.years.first else { self.show("empty"); return }
-                        // In January, last year is the one worth wrapping.
-                        let now = Calendar(identifier: .gregorian).dateComponents([.year, .month], from: Date())
-                        if y == now.year, now.month == 1, self.years.count > 1 { y = self.years[1] }
-                        self.play(self.year.flatMap { self.years.contains($0) ? $0 : nil } ?? y)
-                    }
+                    let years = lib.wrappable
+                    DispatchQueue.main.async { self.library = lib; self.begin(years) }
                 } catch {
                     DispatchQueue.main.async { self.problems.append("read: \(error)"); self.show("error", "\(error)") }
                 }
             }
+        }
+    }
+
+    private func begin(_ years: [Int]) {
+        cache = [:]
+        self.years = years
+        guard var y = years.first else { slow?.cancel(); show("empty"); return }
+        // In January, last year is the one worth wrapping.
+        let now = Calendar(identifier: .gregorian).dateComponents([.year, .month], from: Date())
+        if y == now.year, now.month == 1, years.count > 1 { y = years[1] }
+        play(year.flatMap { years.contains($0) ? $0 : nil } ?? y)
+    }
+
+    /// A new time zone keeps everything already read, so the slide usually just changes its numbers.
+    func retime() {
+        guard let library else { return }
+        slow?.cancel()
+        let wait = DispatchWorkItem { [weak self] in self?.show("loading") }
+        slow = wait
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6, execute: wait)
+        work.async {
+            library.retime()
+            let years = library.wrappable
+            DispatchQueue.main.async { self.begin(years) }
         }
     }
 
@@ -194,6 +212,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WebFrameLoadDelegate, 
         }
     }
     private func start(_ json: String) {
+        slow?.cancel(); slow = nil
         call("app.play", json, years, Clock.city(Clock.zone.identifier))
         if let selfTest { DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
             #if TEST
@@ -294,10 +313,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WebFrameLoadDelegate, 
 
     @objc private func openSettings() {
         if settings == nil {
-            settings = SettingsWindow { [weak self] in
-                guard let self, self.library != nil else { return }
-                self.show("loading"); self.load()
-            }
+            settings = SettingsWindow { [weak self] in self?.retime() }
         }
         settings?.makeKeyAndOrderFront(nil)
     }

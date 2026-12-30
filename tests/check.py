@@ -29,7 +29,8 @@ for e in s["signature"]:
     same(f"says {e['w']} {e['n']} times, {e['x']:.1f} times as often", (e["n"], abs(e["x"] / x - 1) < .04), (mine[e["w"]], True))
 same("enough habits for the words slide", len(s["signature"]) == 8, True)
 
-# The invented owner and friends keep the same hours, and nobody answers quickly.
+# The invented friends keep the owner's hours, use as many emoji and send as many texts in a row, so none of those is a type.
 score = {x["id"]: x["score"] for x in s["traits"]}
-same("texting type", s["traits"][0]["id"], "poet"); same("not a sprinter", score["sprinter"] < 0, True)
+same("texting type", s["traits"][0]["id"], "hype"); same("not a sprinter", score["sprinter"] < 0, True)
+same("not a rapid firer or poet", max(score["rapid"], score["poet"]) < .4, True)
 sys.exit(bad > 0)

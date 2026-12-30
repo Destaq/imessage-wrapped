@@ -21,6 +21,14 @@ func ownerName() -> String {
 if args.contains("--json") || args.contains("--report") {
     do {
         let lib = try Library(messagesPath: Paths.messages, contactsPath: Paths.contacts, owner: ownerName())
+        #if TEST
+        if let zone = option("--then") {     // what a new time zone in Settings does
+            let t0 = Date(); _ = lib.stats(year: 2026); let t1 = Date()
+            UserDefaults.standard.setVolatileDomain(["timeZone": zone], forName: UserDefaults.argumentDomain)
+            lib.retime(); _ = lib.stats(year: 2026)
+            FileHandle.standardError.write(Data(String(format: "first count %.2f s, new time zone %.2f s\n", t1.timeIntervalSince(t0), Date().timeIntervalSince(t1)).utf8))
+        }
+        #endif
         let payload: Any
         if let y = option("--json").flatMap(Int.init) { payload = lib.stats(year: y) } else { payload = lib.report }
         let data = try JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys])

@@ -19,7 +19,17 @@ function build(s: Slide) {
   el.innerHTML = `${s.under || ""}<div class="stage">${s.html(d)}</div>`;
   return el;
 }
-function begin(el: HTMLElement, s: Slide) { el.offsetWidth; el.classList.add("in"); s.start?.(el, state.data); }
+/* A title gets smaller rather than wrap onto the text below it. "September 30" is a lot longer than "May 1". */
+function fitTitles(el: HTMLElement) {
+  for (const t of $$(".fit", el)) {
+    const lines = $$("br", t).length + 1;
+    t.style.transition = "none";     // otherwise "Reduce motion" measures the old size
+    for (let size = parseFloat(getComputedStyle(t).fontSize); size > 30 && t.offsetHeight > size * .96 * (lines + .5); ) t.style.fontSize = `${size -= 2}px`;
+    t.style.transition = "";
+  }
+}
+document.fonts.ready.then(() => { if (current) fitTitles(current); });
+function begin(el: HTMLElement, s: Slide) { fitTitles(el); el.classList.add("in"); s.start?.(el, state.data); }
 
 function furniture(s: Slide) {
   const root = document.documentElement.style, bg = val(s.bg, state.data);
@@ -86,6 +96,7 @@ function redraw() {
 
 document.fonts.load("20px Bagel", "aš");
 function play(data: Year, years?: number[], city?: string, demo = false) {
+  if (at > 0 && !state.demo && !demo) left = deck[at].id;     // the same story in a new time zone
   state.data = data; state.demo = demo; state.city = city; if (years) state.years = years;
   state.order = new Map();
   const seen = (id: Id | string) => { const k = String(id); if (!state.order.has(k)) state.order.set(k, state.order.size); };

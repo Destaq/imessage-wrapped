@@ -17,6 +17,7 @@ struct Chat {
 }
 
 struct Message {
+    var row: Int             // its place in `messages`
     var guid: String
     var text: String
     var time: Double         // Unix seconds
@@ -54,6 +55,7 @@ final class Library {
     var messages: [Message] = []
     var tapbacks: [Tapback] = []
     var me = "you"
+    var wording: [Wording?] = []      // what each text says, filled in the first time a year is counted
 
     /// Counts only: safe to share when something looks off.
     var report: [String: Int] = [:]
@@ -222,7 +224,7 @@ final class Library {
                 default: service = 1; note("other service")
                 }
                 messages.append(Message(
-                    guid: r.string(1) ?? "", text: text, time: time, day: when.day, hour: when.hour, year: when.year,
+                    row: messages.count, guid: r.string(1) ?? "", text: text, time: time, day: when.day, hour: when.hour, year: when.year,
                     me: sentByMe, sender: sender, chat: chat, service: service, edited: edited && !unsent, unsent: unsent,
                     voice: r.int(14) == 1, effect: r.string(15).flatMap { $0.isEmpty ? nil : $0 },
                     link: balloon == "com.apple.messages.URLBalloonProvider" || text.contains("http://") || text.contains("https://"),
@@ -244,15 +246,30 @@ final class Library {
             chats[i].automated = machine || !answered.contains(i)
         }
         note("automated chats", chats.filter(\.automated).count)
+        for m in messages { note(["iMessage", "SMS", "RCS"][m.service]) }
+        countYears()
+        nameEverything()
+        wording = Array(repeating: nil, count: messages.count)
+    }
+
+    private func countYears() {
+        for k in report.keys where k.hasPrefix("year ") || k.hasPrefix("people in ") { report[k] = nil }
         for m in messages {
             note("year \(m.year)")
             if !chats[m.chat].automated { note("people in \(m.year)") }
-            note(["iMessage", "SMS", "RCS"][m.service])
         }
-        nameEverything()
     }
 
-    var years: [Int] { Set(messages.filter { !chats[$0.chat].automated }.map(\.year)).sorted(by: >) }
+    /// After a new time zone, only the hours and days are worked out again.
+    func retime() {
+        var clock = LocalClock()
+        for i in messages.indices { (messages[i].day, messages[i].hour, messages[i].year) = clock.read(messages[i].time) }
+        for i in tapbacks.indices { tapbacks[i].year = clock.read(tapbacks[i].time).year }
+        countYears()
+    }
+
+    /// Years with enough texts to tell a story about.
+    var wrappable: [Int] { Set(messages.map(\.year)).filter { (report["people in \($0)"] ?? 0) >= 40 }.sorted(by: >) }
 
     /// Two Annas become "Anna K." and "Anna P."; nameless groups are named after who is in them.
     private func nameEverything() {
