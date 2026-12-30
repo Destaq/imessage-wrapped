@@ -7,25 +7,36 @@ html.tall, html.tall body { background: var(--grey); overscroll-behavior: none; 
 .page, .under { position: absolute; inset: 0; overflow: hidden; }
 .open { display: flex; align-items: flex-end; gap: 22px; padding: 60px 22px 0; } .open .bubble { --c: #fff; font: 400 27px/1.14 var(--fat); margin-top: 6px; }
 .end { text-align: center; padding: 60px 0; } .make { display: inline-block; font: 400 34px/1.1 var(--fat); background: var(--blue); color: #fff; text-decoration: none; border-radius: 40px; padding: 18px 34px 20px; }
-.inner { position: absolute; left: 50%; top: var(--y); width: 1080px; height: 1400px; margin-left: -540px; transform: scale(var(--k)); transform-origin: 50% 0; }
+.inner { position: absolute; left: 50%; top: var(--y); width: 1080px; height: var(--h); margin-left: -540px; transform: scale(var(--k)); transform-origin: 50% 0; }
 .inner > * { position: absolute; }
 .inner h2 { left: 72px; right: 72px; top: 0; font: 400 118px/1 var(--fat); letter-spacing: -.012em; text-wrap: balance; } .inner .mid { left: 0; right: 0; text-align: center; }
 .inner p { left: 72px; right: 72px; font-size: 50px; line-height: 1.3; } .inner p b { font-weight: 800; }
 .inner > svg { inset: 0; width: 100%; height: 100%; } .inner > svg text { font: 700 40px var(--round); fill: currentColor; opacity: .75; }
-.inner .bubble { white-space: nowrap; } .say { font-size: 50px; } .took { font-size: 138px; line-height: 1.04; }
-.ball { border-radius: 50%; display: grid; place-content: center; text-align: center; color: #fff; font-family: var(--fat); line-height: 1; } .ball small { display: block; font-size: max(.56em, 42px); margin-top: .12em; }
+.inner .bubble { white-space: nowrap; } .say { font-size: 50px; } .took { font-size: 190px; line-height: 1.04; }
+.disc { border-radius: 50%; display: grid; place-content: center; text-align: center; color: #fff; font-family: var(--fat); line-height: 1; } .disc small { display: block; font-size: max(.56em, 42px); margin-top: .12em; }
+/* Everything lands within half a second, so a quick tap never waits. */
+.inner .r { transform: translateY(24px); } .in .inner .r { transform: none; transition: opacity .2s ease, transform .35s var(--out); transition-delay: calc(var(--i, 0) * 30ms); }
+.in .inner .b { transition: opacity .1s ease, transform .36s var(--pop); transition-delay: calc(var(--i, 0) * 30ms); } .still *, .in.still .inner .r, .in.still .inner .b { transition: none; animation-duration: 0s; animation-delay: 0s; }
+.inner .under2 { top: 270px; display: flex; align-items: center; gap: .3em; } .dot2 { width: 44px; height: 44px; border-radius: 50%; background: #ff4d8d; margin-right: 6px; }
+.fact { bottom: 0; font-size: 46px; font-weight: 700; } .fact b { display: block; font-size: 116px; line-height: 1.05; color: #ffd426; }
+.chat { left: 60px; right: 60px; top: 300px; bottom: 20px; display: flex; flex-direction: column; justify-content: space-between; } .chat .me { align-self: flex-end; transform-origin: 100% 100%; } .chat .them { align-self: flex-start; transform-origin: 0 100%; }
+.first > div:first-child { display: flex; justify-content: space-between; font-size: 50px; font-weight: 700; } .first span:last-child { text-align: right; } .first b { display: block; font-size: 116px; line-height: 1.1; } .split { height: 74px; border-radius: 37px; background: #0c0d12; overflow: hidden; margin-top: 18px; } .split i { display: block; height: 100%; background: #fff; }
+.next { left: 60px; right: 60px; bottom: 10px; display: flex; gap: 24px; } .next > div { flex: 1; background: #262934; border-radius: 60px; padding: 34px 0 36px; text-align: center; font-size: 50px; } .next span { display: block; font-size: 104px; line-height: 1.25; }
+.inner .why { left: 90px; right: 90px; font-size: 54px; font-weight: 700; text-wrap: balance; } .also { left: 40px; right: 40px; bottom: 10px; display: flex; justify-content: center; gap: 50px; } .also > div { display: flex; align-items: center; gap: 20px; font-size: 44px; font-weight: 700; line-height: 1.15; } .also span { max-width: 270px; }
 .tag { width: 400px; text-align: center; font: 400 42px/1.1 var(--fat); }
-.words { left: 72px; right: 72px; top: 200px; bottom: 0; display: flex; flex-wrap: wrap; align-content: space-evenly; justify-content: space-between; gap: 20px 26px; } .words .h { letter-spacing: 0; line-height: 1.1; font-weight: 800; font-synthesis: none; }
-.laughs { left: 72px; right: 72px; top: 270px; bottom: 0; display: flex; flex-direction: column; justify-content: space-evenly; } .laughs > div { display: flex; align-items: center; justify-content: space-between; } .laughs .h { line-height: 1.1; } .laughs b { font-size: 60px; font-weight: 800; }
-.tile { width: 270px; height: 196px; border-radius: 64px; display: grid; place-items: center; overflow: hidden; }
+.words { font-size: 100px; left: 60px; right: 60px; top: 160px; bottom: 0; display: flex; flex-direction: column; justify-content: space-evenly; gap: 20px; } .words > div { display: flex; flex-wrap: wrap; align-items: center; gap: 20px 56px; } .words > div:empty { display: none; } .words .h { letter-spacing: 0; line-height: 1.1; font-weight: 800; font-synthesis: none; }
+.laughs { left: 72px; right: 72px; top: 260px; bottom: 0; display: flex; flex-direction: column; justify-content: space-evenly; } .laughs > div { display: flex; align-items: center; justify-content: space-between; } .laughs .h { line-height: 1.1; } .laughs b { font-size: 72px; font-weight: 800; }
+.tile { width: 308px; border-radius: 64px; display: grid; place-items: center; overflow: hidden; }
 .go { display: inline-block; background: var(--blue); color: #fff; font: 400 100px/1.1 var(--fat); padding: 44px 90px 54px; border-radius: 110px; text-decoration: none; } .again { font-size: 50px; font-weight: 700; padding: 24px 40px; }
 .top { position: absolute; z-index: 5; left: 0; right: 0; top: 0; padding: 10px 12px; pointer-events: none; }
 .bars { display: flex; gap: 4px; } .bars i { flex: 1; height: 3px; border-radius: 2px; background: color-mix(in srgb, currentColor 28%, transparent); overflow: hidden; } .bars b { display: block; height: 100%; width: 0; background: currentColor; border-radius: 2px; } .bars .done b { width: 100%; }
-.bars .on b { animation: fill 6.5s linear forwards; } .held .bars .on b { animation-play-state: paused; } @keyframes fill { to { width: 100%; } }
+.bars .on b { animation: fill 5s linear forwards; } .held .bars .on b { animation-play-state: paused; } @keyframes fill { to { width: 100%; } }
 .who { display: flex; justify-content: space-between; align-items: center; padding: 9px 4px; font-size: 16px; font-weight: 800; } .who a { pointer-events: auto; color: inherit; text-decoration: none; padding: 8px 15px; border-radius: 20px; background: color-mix(in srgb, currentColor 14%, transparent); }
-.float { position: absolute; animation: float .5s var(--pop) backwards; } @keyframes float { from { transform: scale(0); } }
+.float { position: absolute; animation: float .35s var(--pop) backwards; } @keyframes float { from { transform: scale(0); } }
 .drop { position: absolute; top: -90px; font-style: normal; line-height: 1.2; animation: drop linear infinite; } @keyframes drop { from { transform: translateY(-20px) rotate(0); } to { transform: translateY(calc(100vh + 180px)) rotate(var(--a)); } }
-.shade { position: absolute; inset: 0; background: linear-gradient(#0c0d12 62px, #0c0d1200 120px), radial-gradient(74vw 48vw at 50% 52%, #0c0d12f7 60%, #0c0d1200); }
-@media (prefers-reduced-motion: reduce) { .float, .drop { animation-play-state: paused; } .float { animation: none; } }
+.shade { position: absolute; inset: 0; background: linear-gradient(#0c0d12 62px, #0c0d1200 120px), linear-gradient(0deg, #0c0d12 17%, #0c0d1200 27%), radial-gradient(74vw 48vw at 50% 52%, #0c0d12f7 60%, #0c0d1200); }
+@media (prefers-reduced-motion: reduce) { .float, .drop { animation-play-state: paused; } .float { animation: none; }
+  /* Slides measure themselves while they are built, and a transition, however short, would show them the old size. */
+  .inner, .inner * { transition: none !important; } }
 /* Make your own */
 #tools .own { background: var(--chrome); color: var(--chromebg); font-size: 17px; padding: 9px 18px; border-radius: 22px; }

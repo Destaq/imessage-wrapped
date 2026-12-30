@@ -10,7 +10,7 @@ srv.listen(0, "127.0.0.1", async () => {
   // Links are made by the app's own code, from its made-up story.
   const maker = await open(1280, 800, "reduce"); await maker.goto("file://" + path.resolve(__dirname, "../web/index.html")); await maker.waitForFunction("deck.length");
   const link = (name, names) => maker.evaluate(([src, name, names]) => { const d = structuredClone(DEMO); eval("(" + src + ")")(d, name); return packStory(d, { names, words: names }); }, [CASES[name].toString(), name, names]);
-  const jobs = Object.keys(CASES).flatMap(c => (c.startsWith("type-") ? [[393, 660]] : [[393, 660], [375, 553], [320, 460], [430, 790]]).map(s => [c, s, c !== "hidden"]));
+  const jobs = Object.keys(CASES).flatMap(c => ([[393, 660], [375, 553], [320, 460], [430, 790]]).map(s => [c, s, c !== "hidden"]));
   await Promise.all([...Array(5)].map(async () => {
     const p = await open(393, 660, "reduce");
     for (let job; (job = jobs.shift());) {
@@ -28,7 +28,7 @@ srv.listen(0, "127.0.0.1", async () => {
           const lines = [], W = document.createTreeWalker(document.querySelector("#cards"), NodeFilter.SHOW_TEXT);
           for (let n; (n = W.nextNode());) {
             const e = n.parentElement; if (!n.textContent.trim() || e.closest(".under")) continue;
-            const g = document.createRange(); g.selectNodeContents(n); const f = e.closest(".bubble, .ball, .go")?.getBoundingClientRect(), s = n.textContent.trim().slice(0, 26);
+            const g = document.createRange(); g.selectNodeContents(n); const f = e.closest(".bubble, .disc, .go")?.getBoundingClientRect(), s = n.textContent.trim().slice(0, 26);
             for (const q of g.getClientRects()) {
               if (q.width < 1) continue; const a = q.top + q.height * .26, z = q.bottom - q.height * .26;
               if (q.left < 2 || q.right > innerWidth - 2 || a < 0 || z > innerHeight) r.push(`${id} text off screen: ${s}`);
@@ -38,7 +38,12 @@ srv.listen(0, "127.0.0.1", async () => {
             }
           }
           for (let i = 0; i < lines.length; i++) for (let j = i + 1; j < lines.length; j++) { const x = lines[i], y = lines[j]; if (x.n !== y.n && x.l < y.r && y.l < x.r && x.a < y.z && y.a < x.z) r.push(`${id} text overlaps: "${x.s}" and "${y.s}"`); }
-          const head = el.querySelector("h2:not(.mid)")?.getBoundingClientRect(); if (head) for (const c of el.querySelectorAll(".bubble, .ball")) { const q = c.getBoundingClientRect(); if (q.top < head.bottom - 14 * k && q.left < head.right) { r.push(id + " something covers the title"); break; } }
+          if (id === "words" && lines.some(t => t.z - t.a < 9)) r.push("words are tiny");
+          for (const f of el.querySelectorAll(".float")) { const q = f.firstElementChild.getBoundingClientRect(); if (q.width < 30 || q.left < 0 || q.right > innerWidth) { r.push("a background bubble is cut off or empty"); break; } }
+          // Characters may touch neither the text nor the edge of the screen.
+          const drawn = [...el.querySelectorAll(".face svg *")].filter(x => x.tagName !== "g").map(x => x.getBoundingClientRect());
+          for (const q of drawn) { if (q.left < 0 || q.right > innerWidth) { r.push(id + " character is cut off"); break; } const hit = lines.find(t => q.left < t.r && t.l < q.right && q.top < t.z && t.a < q.bottom); if (hit) { r.push(`${id} character touches "${hit.s}"`); break; } }
+          const head = el.querySelector("h2:not(.mid)")?.getBoundingClientRect(); if (head) for (const c of el.querySelectorAll(".bubble, .disc")) { const q = c.getBoundingClientRect(); if (q.top < head.bottom - 14 * k && q.left < head.right) { r.push(id + " something covers the title"); break; } }
           return r;
         }, name === "hidden")).forEach(say);
         if (out && w === 393) await p.screenshot({ path: `${out}/${name.replace(" ", "-")}-${i}.png` });
@@ -53,6 +58,12 @@ srv.listen(0, "127.0.0.1", async () => {
   await p.touchscreen.tap(40, 400); await p.waitForTimeout(600); check("a tap on the left goes back", await id() === "total");
   await p.mouse.move(300, 400); await p.mouse.down(); await p.waitForTimeout(700); check("holding pauses", await p.evaluate(() => getComputedStyle(document.querySelector(".bars .on b")).animationPlayState) === "paused"); await p.mouse.up(); await p.waitForTimeout(500); check("letting go stays on the slide", await id() === "total");
   await p.evaluate(() => { for (const a of document.getAnimations()) if (a.animationName === "fill") a.finish(); }); await p.waitForTimeout(600); check("it moves on by itself", await id() === "days");
+  // Every slide has to be there soon after the tap. Only the bar at the top, the rain of emoji and blinking go on.
+  for (let i = 0, n = await p.evaluate("phoneStory.count()"); i < n; i++) {
+    await p.evaluate(i => phoneStory.go(i), i ? i : 1); if (!i) await p.evaluate(() => phoneStory.go(0));
+    const ms = await p.evaluate(() => Math.max(0, ...document.getAnimations().filter(a => !["fill", "drop"].includes(a.animationName)).map(a => a.effect.getComputedTiming().endTime).filter(Number.isFinite)));
+    check(`slide ${i} settles in time (${Math.round(ms)} ms)`, ms <= 800);
+  }
   await p.evaluate(() => phoneStory.go(phoneStory.count() - 1)); await p.waitForTimeout(1800); await p.locator(".again").tap(); await p.waitForTimeout(600); check("watch again starts over", await id() === "total"); check("the button leads to the website", await p.locator(".who a").getAttribute("href") === "/?utm_source=story");
   await p.setViewportSize({ width: 800, height: 393 }); await p.waitForTimeout(700); check("sideways plays the wide slides", await p.evaluate("deck.length > 5 && phoneStory.count() === 0")); await p.setViewportSize({ width: 393, height: 660 }); await p.waitForTimeout(700); check("and upright again", await p.evaluate("phoneStory.count() > 5"));
   await p.goto("about:blank"); await p.goto(url + "#Bq_broken"); await p.waitForTimeout(500); check("a broken link says so", (await p.innerText("#cards")).includes("cut off"));
