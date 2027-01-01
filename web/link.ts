@@ -33,7 +33,7 @@ function packStory(d: Year, { names = false, words = false }: Extras = {}) {
   int(Math.min(5, d.laughMine.length)); d.laughMine.slice(0, 5).forEach(e => { str(e.k); int(e.n); }); str(d.laughTheirs[0]?.k);
   const sig = words ? signature(d) : []; int(sig.length); sig.forEach((w: Word) => { str(clip(w.w, 20)); int(w.n); int(w.x * 10); });
   d.tap.given.forEach(int); d.tap.got.forEach(int); int(d.tap.givenTotal); int(d.tap.gotTotal); int(ref(d.tap.fan?.id)); int(d.tap.fan?.n); int(ref(d.tap.funniest?.id));
-  FACTS.forEach(k => int(d.facts[k])); const tr = d.traits.slice(0, 3); int(tr.length); tr.forEach(t => int(TYPES.indexOf(t.id)));
+  FACTS.forEach(k => int(d.facts[k])); const tr = habits(d); int(tr.length); tr.forEach(t => int(TYPES.indexOf(t.id)));
   int(top.length);
   top.forEach(t => { [t.total, t.days, t.streak, dayIndex(t.streakEnd, y), t.mine, t.theirs, dayIndex(t.since, y)].forEach(int); str(t.emoji); series(t.months.flat()); series(t.weeks); });
   int(rows.length); rows.forEach(r => { int(ref(r.id)); int(r.me); int(r.them); });

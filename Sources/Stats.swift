@@ -335,21 +335,25 @@ extension Library {
         // Everyone in a group can react to a text of yours, so what you get is counted per person who saw it.
         let audience = all.reduce(0) { $0 + (!$1.me ? 0 : chats[$1.chat].isGroup ? max(1, chats[$1.chat].members.count) : 1) }
         func steps(_ value: Double, typical: Double, step: Double) -> Double { log(max(value, typical / 50) / typical) / step }
-        // A student crowd is up at 2 AM and a family chat isn't, so what counts as typical is mostly set by the people you text.
-        func usual(_ guess: Double, _ friends: Double) -> Double {
-            received >= 200 ? cbrt(guess * pow(min(guess * 5, max(guess / 5, friends)), 2)) : guess
+        // A student crowd is up at 2 AM, so friends who do something a lot raise the bar, but only within fixed limits:
+        // 5% of your texts at night is never a night owl, and 25% always counts, whatever everyone else does.
+        func bar(_ typical: Double, _ friends: Double, _ limits: ClosedRange<Double>) -> Double {
+            min(limits.upperBound, max(limits.lowerBound, cbrt(typical * friends * friends)))
+        }
+        func usual(_ typical: Double, _ friends: Double, atMost: Double) -> Double {
+            received >= 200 ? bar(typical, friends, typical...atMost) : typical
         }
         // The share of your texts, leaning on the typical one while there are few of them.
         func share(_ count: Int, _ guess: Double) -> Double { (Double(count) + 50 * guess) / (s + 50) }
         func theirShare(_ span: Range<Int>) -> Double { Double(theirHours[span].reduce(0, +)) / r }
         var traits: [(String, Double)] = [
-            ("owl", steps(share(night, 0.045), typical: usual(0.045, theirShare(0..<5)), step: 0.65)),
-            ("lark", steps(share(hours[5..<8].reduce(0, +), 0.025), typical: usual(0.025, theirShare(5..<8)), step: 0.7)),
-            ("novelist", steps(Double(sentWords) / s, typical: usual(7, Double(receivedWords) / r), step: 0.3)),
-            ("rapid", steps(perRun, typical: usual(1.9, Double(theirRunMessages) / Double(max(1, theirRuns))), step: 0.23)),
-            ("hype", steps(Double(givenTotal) / r, typical: usual(0.08, Double(gotTotal) / Double(max(1, audience))), step: 0.75)),
+            ("owl", steps(share(night, 0.055), typical: usual(0.055, theirShare(0..<5), atMost: 0.15), step: 0.65)),
+            ("lark", steps(share(hours[5..<8].reduce(0, +), 0.03), typical: usual(0.03, theirShare(5..<8), atMost: 0.1), step: 0.7)),
+            ("novelist", steps(Double(sentWords) / s, typical: usual(7, Double(receivedWords) / r, atMost: 14), step: 0.3)),
+            ("rapid", steps(perRun, typical: usual(1.9, Double(theirRunMessages) / Double(max(1, theirRuns)), atMost: 3), step: 0.23)),
+            ("hype", steps(Double(givenTotal) / r, typical: usual(0.08, Double(gotTotal) / Double(max(1, audience)), atMost: 0.25), step: 0.75)),
             ("ringleader", steps(Double(groupSent) / s, typical: 0.3, step: 1)),
-            ("poet", steps(share(emojiMessages, 0.08), typical: usual(0.08, Double(theirEmojiMessages) / r), step: 0.8)),
+            ("poet", steps(share(emojiMessages, 0.08), typical: usual(0.08, Double(theirEmojiMessages) / r, atMost: 0.25), step: 0.8)),
         ]
         if iStart + theyStart >= 10 {
             traits.append(("icebreaker", steps(Double(iStart + 10) / Double(iStart + theyStart + 20), typical: 0.5, step: 0.15)))
@@ -358,8 +362,9 @@ extension Library {
             traits.append(("loyalist", steps(Double(t.total) / Double(max(1, ranked.reduce(0) { $0 + $1.total })), typical: 0.38, step: 0.62)))
         }
         if let v = mineMed, allMine.count >= 20 {
-            let pace = steps(v, typical: cbrt(80 * pow(max(1, theirMed ?? 80), 2)), step: 1)
-            traits.append(("sprinter", -pace)); traits.append(("ghost", pace))
+            let theirs = max(1, theirMed ?? 80)
+            traits.append(("sprinter", -steps(v, typical: bar(80, theirs, 30...90), step: 1)))
+            traits.append(("ghost", steps(v, typical: bar(80, theirs, 180...1800), step: 1)))
         }
         traits.sort { $0.1 > $1.1 }
 

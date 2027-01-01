@@ -479,22 +479,27 @@ slide({
     const t = d.laughMine, total = sum(t.map(x => x.n)), a = t[0], theirs = d.laughTheirs[0];
     return `
     <div class="abs h r fit" style="left:80px;top:96px;width:1120px;font-size:72px">${my("You", "I")} laughed ${n0(total)} times.</div>
-    <div class="abs p r" style="left:80px;top:178px;width:1050px;--i:1">Mostly ${esc(a.k)}${theirs && theirs.k !== a.k ? `. ${my("Your", "My")} friends go for ${esc(theirs.k)}` : ""}. ${total / d.elapsed >= 1 ? `That's ${n0(total / d.elapsed)} a day, assuming ${my("you", "I")} meant them.` : `Assuming ${my("you", "I")} meant them.`}</div>`;
+    <div class="abs p r" style="left:80px;top:178px;width:1150px;--i:1">${total / d.elapsed >= 1 ? `That's ${n0(total / d.elapsed)} a day, assuming` : "Assuming"} ${my("you", "I")} really laughed every time. Mostly ${esc(a.k)}${theirs && theirs.k !== a.k ? `. ${my("Your", "My")} friends go for ${esc(theirs.k)}` : ""}.</div>`;
   },
   start(el, d) {
     const t = d.laughMine.slice(0, 5), max = t[0].n, box = $("#ha", el), s = Math.min(innerWidth / 1280, innerHeight / 800), left = (innerWidth - 1280 * s) / 2, topY = (innerHeight - 800 * s) / 2 + 246 * s;
-    const sizes = t.map(x => 46 + 118 * Math.sqrt(x.n / max)), k = Math.min(1, 462 / sum(sizes.map(z => z * .98)));
+    const sizes = t.map(x => 46 + 118 * Math.sqrt(x.n / max)), k = Math.min(1, 436 / sum(sizes.map(z => z * .98)));
     let y = topY;
     t.forEach((l, i) => {
-      const fs = sizes[i] * k * s, word = LAUGH[l.k] || l.k, emoji = !LAUGH[l.k], end = left + 80 * s + (1280 - 250) * s * Math.max(.05, l.n / max);
+      const fs = sizes[i] * k * s, word = LAUGH[l.k], x = left + 80 * s, room = (1280 - 330) * s * l.n / max;
+      const halves = word === "haha" || word === "hehe", unit = halves ? word.slice(0, 2) : word || l.k, gap = word && !halves ? "\u00a0" : "";
       const row = document.createElement("div");
-      row.style.cssText = `position:absolute;top:${y}px;left:0;height:${fs}px;width:${end}px;overflow:hidden;font:400 ${fs * (emoji ? .8 : 1)}px/${fs}px var(--fat);white-space:nowrap;color:${i ? "#0c0d12" : "#fff"};clip-path:inset(0 100% 0 0);transition:clip-path ${still ? 0 : 1.5}s cubic-bezier(.3,.6,.2,1) ${i * .16}s;direction:rtl`;
-      row.innerHTML = `<bdi dir="ltr">${(word + (emoji ? "" : word === "haha" || word === "hehe" ? "" : " ")).repeat(60)}</bdi>`;
+      row.style.cssText = `position:absolute;top:${y}px;left:${x}px;height:${fs}px;font:400 ${fs * (word ? 1 : .8)}px/${fs}px var(--fat);white-space:nowrap;color:${i ? "#0c0d12" : "#fff"};clip-path:inset(0 100% 0 0);transition:clip-path ${still ? 0 : 1.5}s cubic-bezier(.3,.6,.2,1) ${i * .16}s`;
+      // Only whole words, so no row is cut through a letter
+      const fill = (times: number) => { row.textContent = Array(times).fill(unit).join(gap); return row.offsetWidth; };
+      box.append(row);
+      const one = fill(1), step = fill(2) - one;
+      const end = x + fill(Math.max(halves ? 2 : 1, 1 + Math.floor((room - one) / step)));
       row.dataset.tip = `${l.k}: ${n0(l.n)}`;
       const n = document.createElement("div");
       n.textContent = n0(l.n);
       n.style.cssText = `position:absolute;top:${y}px;left:${end + 18 * s}px;font:800 ${26 * s}px/${fs}px var(--round);opacity:0;transition:opacity .4s ${still ? 0 : 1.1 + i * .16}s`;
-      box.append(row, n); row.offsetWidth;
+      box.append(n); row.offsetWidth;
       row.style.clipPath = "inset(0 0 0 0)"; n.style.opacity = "1";
       y += fs * .98;
     });
@@ -539,17 +544,19 @@ const WHY: Partial<Record<Look, (d: Year) => string>> = {
   sprinter: d => `${my("You", "I")} usually reply within ${dur(d.replyMine)}. ${my("Is the phone ever down?", "The phone is never down.")}`,
   ghost: d => `${my("You", "I")} usually take ${dur(d.replyMine)} to reply. ${my("They know you're alive. Mostly.", "I'm alive. Mostly.")}`,
 };
+// Your type, and up to two more habits that are unusual enough to mention.
+function habits(d: Year) { return d.traits.slice(0, 3).filter((t, i) => !i || (t.score ?? 1) > 0); }
 slide({
   id: "type", bg: d => LOOKS[d.traits[0].id].bg, fg: d => LOOKS[d.traits[0].id].fg, when: d => d.sent > 50,
   html: d => {
-    const [a, b, c] = d.traits;
+    const [a, ...also] = habits(d);
     return `
     <div class="abs b" style="left:-6px;top:120px;--i:1;transform-origin:30% 90%"><div class="bob">${mascot(a.id, 720)}</div></div>
     <div class="abs p r" style="left:690px;top:170px;font-size:30px;font-weight:800;--i:4">${my("Your", "My")} texting type</div>
     <div class="abs h r" style="left:686px;top:216px;width:540px;font-size:104px;--i:5">${LOOKS[a.id].name}</div>
     <div class="abs p r" style="left:690px;top:446px;width:500px;font-size:27px;--i:7">${WHY[a.id]!(d)}</div>
     <div class="abs r" style="left:690px;top:612px;display:flex;gap:34px;align-items:center;--i:9">
-      ${[b, c].filter(Boolean).map(t => `<div style="display:flex;align-items:center;gap:10px" ${tipAttr(LOOKS[t.id].name)}>${mascot(t.id, 104)}<div style="font-size:19px;font-weight:700;width:120px;line-height:1.2">some ${LOOKS[t.id].name.replace("The ", "")}</div></div>`).join("")}
+      ${also.map(t => `<div style="display:flex;align-items:center;gap:10px" ${tipAttr(LOOKS[t.id].name)}>${mascot(t.id, 104)}<div style="font-size:19px;font-weight:700;width:120px;line-height:1.2">some ${LOOKS[t.id].name.replace("The ", "")}</div></div>`).join("")}
     </div>`;
   },
 });
